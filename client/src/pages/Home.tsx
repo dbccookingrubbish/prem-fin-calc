@@ -380,12 +380,7 @@ function YearlyResultsTable({
               </tr>
             </thead>
             <tbody>
-              {validYears.map((yr, idx) => {
-                // 標記首個回本年份
-                const isBreakEven =
-                  yr.isProfit === true &&
-                  (idx === 0 || validYears[idx - 1]?.isProfit !== true);
-                return (
+              {validYears.map((yr, idx) => (
                   <motion.tr
                     key={yr.year}
                     initial={{ opacity: 0, x: -8 }}
@@ -396,22 +391,11 @@ function YearlyResultsTable({
                       ease: [0.23, 1, 0.32, 1],
                     }}
                     className={`border-b border-[oklch(0.92_0.004_80)] ${
-                      isBreakEven
-                        ? "bg-[oklch(0.96_0.04_160)]"
-                        : idx % 2 === 0
-                        ? "bg-white"
-                        : "bg-[oklch(0.985_0.003_80)]"
+                      idx % 2 === 0 ? "bg-white" : "bg-[oklch(0.985_0.003_80)]"
                     }`}
                   >
                     <td className="px-3 py-3 font-medium text-[oklch(0.22_0.07_255)] whitespace-nowrap">
-                      <span className="flex items-center gap-1.5">
-                        第 {yr.year} 年
-                        {isBreakEven && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-[oklch(0.52_0.14_160)] text-white leading-none">
-                            回本
-                          </span>
-                        )}
-                      </span>
+                      第 {yr.year} 年
                     </td>
                     <td className="px-3 py-3 text-right fin-number text-[oklch(0.30_0.05_255)] whitespace-nowrap">
                       {yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—"}
@@ -473,8 +457,7 @@ function YearlyResultsTable({
                       )}
                     </td>
                   </motion.tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
         </div>
@@ -483,78 +466,59 @@ function YearlyResultsTable({
   );
 }
 
-// ─── Copy Result Button ──────────────────────────────────────────────────
+// ─── Save Image Button ──────────────────────────────────────────────────
 
 /**
- * 將計算結果格式化為純文字，方便複製到 WhatsApp / 電郵
+ * 將計算結果渲染為圖片並下載，方便傳送給客戶
+ * 使用 html2canvas 截取結果卡片區域
  */
-function buildCopyText(result: NonNullable<ReturnType<typeof calculate>>): string {
-  const lines: string[] = [];
-  const pad = (label: string, value: string) =>
-    `${label.padEnd(14, '　')}${value}`;
-
-  lines.push("《保費融資方案》");
-  lines.push("═".repeat(30));
-  lines.push(pad("實際保費（折後）", formatHKD(result.actualPremiumHKD)));
-  lines.push(pad("銀行貸款額", formatHKD(result.loanAmountHKD)));
-  lines.push(pad("首期金額", formatHKD(result.downPaymentHKD)));
-  lines.push(pad("年利率", formatPct(result.annualRatePct)));
-  lines.push(pad("每月利息", formatHKD(result.monthlyInterestHKD)));
-  lines.push(pad("每年利息", formatHKD(result.annualInterestHKD)));
-
-  const validYears = result.yearlyResults.filter((y) => y.cashValueHKD !== null);
-  if (validYears.length > 0) {
-    lines.push("");
-    lines.push("《各年退保分析》");
-    lines.push("═".repeat(30));
-    // header
-    lines.push("年份\t\u73fe金價值\t已付利息\t退保淨值\tIRR\t簡單利率");
-    validYears.forEach((yr) => {
-      const breakEvenTag = yr.isProfit === true &&
-        (result.yearlyResults[yr.year - 2]?.isProfit !== true || yr.year === 1)
-        ? " ★回本" : "";
-      const irr = yr.irr != null ? formatPct(yr.irr, 2) : "—";
-      const sir = yr.simpleInterestRate != null ? formatPct(yr.simpleInterestRate, 2) : "—";
-      lines.push(
-        `第${yr.year}年${breakEvenTag}\t${yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—"}\t${formatHKD(yr.totalInterestPaidHKD)}\t${yr.netSurrenderValueHKD != null ? formatHKD(yr.netSurrenderValueHKD) : "—"}\t${irr}\t${sir}`
-      );
-    });
-  }
-
-  lines.push("");
-  lines.push("—".repeat(20));
-  lines.push("以上計算結果僅供參考，美元兌港元匯率以 7.8 計算。");
-  lines.push("實際利率及貸款條款以銀行最終批核為準。");
-
-  return lines.join("\n");
-}
-
-function CopyResultButton({
+function SaveImageButton({
   result,
+  planName,
 }: {
   result: ReturnType<typeof calculate>;
+  planName: string;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   if (!result) return null;
 
-  const handleCopy = async () => {
-    const text = buildCopyText(result);
+  const handleSave = async () => {
+    setSaving(true);
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      toast.success("已複製到剪貼簿！可直接貼入 WhatsApp 或電郵。");
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      // Fallback for older browsers
-      const el = document.createElement("textarea");
-      el.value = buildCopyText(result);
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand("copy");
-      document.body.removeChild(el);
-      setCopied(true);
-      toast.success("已複製！");
-      setTimeout(() => setCopied(false), 2500);
+      // 找到結果區域的 DOM——即包含摘要和年度表格的容器
+      const target = document.getElementById("result-capture-area");
+      if (!target) {
+        toast.error("找不到結果區域，請再試。");
+        setSaving(false);
+        return;
+      }
+
+      const html2canvas = (await import("html2canvas")).default;
+      const canvas = await html2canvas(target, {
+        backgroundColor: "#f7f5f0",
+        scale: 2,           // 高清 Retina
+        useCORS: true,
+        logging: false,
+        windowWidth: target.scrollWidth,
+        windowHeight: target.scrollHeight,
+      });
+
+      // 下載圖片
+      const link = document.createElement("a");
+      const safeName = (planName || "保費融資方案").replace(/[/\\:*?"<>|]/g, "_");
+      link.download = `${safeName}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+
+      setSaved(true);
+      toast.success("圖片已儲存！可直接分享給客戶。");
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      console.error(err);
+      toast.error("儲存失敗，請再試。");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -565,22 +529,28 @@ function CopyResultButton({
       transition={{ duration: 0.25, delay: 0.15, ease: [0.23, 1, 0.32, 1] }}
     >
       <Button
-        onClick={handleCopy}
+        onClick={handleSave}
+        disabled={saving}
         className={`w-full h-12 text-sm font-semibold gap-2 transition-all duration-200 ${
-          copied
+          saved
             ? "bg-[oklch(0.52_0.14_160)] hover:bg-[oklch(0.52_0.14_160)] text-white"
             : "bg-[oklch(0.22_0.07_255)] hover:bg-[oklch(0.30_0.07_255)] text-[oklch(0.93_0.01_80)]"
         }`}
       >
-        {copied ? (
+        {saving ? (
+          <>
+            <RefreshCw className="w-4 h-4 animate-spin" />
+            生成圖片中…
+          </>
+        ) : saved ? (
           <>
             <Check className="w-4 h-4" />
-            已複製！
+            已儲存！
           </>
         ) : (
           <>
             <Copy className="w-4 h-4" />
-            複製結果（可貼入 WhatsApp / 電郵）
+            儲存為圖片（可分享給客戶）
           </>
         )}
       </Button>
@@ -634,6 +604,7 @@ export default function Home() {
   const { rates } = useHibor();
 
   // ── Form state ──
+  const [planName, setPlanName] = useState("");
   const [policyAmount, setPolicyAmount] = useState("");
   const [policyCurrency, setPolicyCurrency] = useState<Currency>("USD");
   const [surrenderValue, setSurrenderValue] = useState("");
@@ -728,6 +699,24 @@ export default function Home() {
         {/* ── Input Panel ── */}
         <div className="lg:w-[460px] lg:overflow-y-auto lg:border-r lg:border-[oklch(0.88_0.01_80)] lg:shrink-0">
           <div className="p-4 space-y-5">
+
+            {/* Section 0: Plan Name */}
+            <Card className="border-0 shadow-sm">
+              <CardContent className="p-4">
+                <div className="space-y-1.5">
+                  <Label className="text-sm font-semibold text-[oklch(0.22_0.07_255)]" style={{ fontFamily: "'Playfair Display', serif" }}>
+                    方案名稱
+                  </Label>
+                  <Input
+                    type="text"
+                    value={planName}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    placeholder="例：陳大文 傳統儲蓄保單融資方案"
+                    className="h-11 bg-white border-[oklch(0.88_0.01_80)] focus:border-[oklch(0.78_0.12_85)] text-[oklch(0.18_0.05_255)]"
+                  />
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Section 1: Policy Info */}
             <Card className="border-0 shadow-sm">
@@ -1017,15 +1006,26 @@ export default function Home() {
                   exit={{ opacity: 0 }}
                   className="space-y-4"
                 >
-                  <ResultSummaryCard result={result} />
-                  <YearlyResultsTable result={result} />
-                  <CopyResultButton result={result} />
-
-                  {/* Disclaimer */}
-                  <p className="text-xs text-[oklch(0.60_0.03_255)] text-center pb-4">
-                    以上計算結果僅供參考，美元兌港元匯率以 7.8 計算。
-                    實際利率及貸款條款以銀行最終批核為準。
-                  </p>
+                  {/* Capture area: everything inside this div will be rendered to image */}
+                  <div id="result-capture-area" className="space-y-4 p-1">
+                    {/* Plan name header inside capture area */}
+                    {planName && (
+                      <div className="bg-[oklch(0.22_0.07_255)] rounded-lg px-5 py-3">
+                        <p className="text-[oklch(0.78_0.12_85)] text-xs font-medium uppercase tracking-widest mb-0.5">保費融資方案</p>
+                        <h2 className="text-white font-bold text-lg leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+                          {planName}
+                        </h2>
+                      </div>
+                    )}
+                    <ResultSummaryCard result={result} />
+                    <YearlyResultsTable result={result} />
+                    {/* Disclaimer inside capture */}
+                    <p className="text-xs text-[oklch(0.60_0.03_255)] text-center pb-2">
+                      以上計算結果僅供參考，美元兌港元匯率以 7.8 計算。實際利率及貸款條款以銀行最終批核為準。
+                    </p>
+                  </div>
+                  <SaveImageButton result={result} planName={planName} />
+                  <div className="pb-4" />
                 </motion.div>
               )}
             </AnimatePresence>
