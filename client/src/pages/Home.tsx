@@ -14,14 +14,16 @@ import {
   TrendingUp,
   TrendingDown,
   Minus,
+  Copy,
+  Check,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "sonner";
 import { useHibor } from "@/hooks/useHibor";
 import {
   calculate,
@@ -481,6 +483,111 @@ function YearlyResultsTable({
   );
 }
 
+// ─── Copy Result Button ──────────────────────────────────────────────────
+
+/**
+ * 將計算結果格式化為純文字，方便複製到 WhatsApp / 電郵
+ */
+function buildCopyText(result: NonNullable<ReturnType<typeof calculate>>): string {
+  const lines: string[] = [];
+  const pad = (label: string, value: string) =>
+    `${label.padEnd(14, '　')}${value}`;
+
+  lines.push("《保費融資方案》");
+  lines.push("═".repeat(30));
+  lines.push(pad("實際保費（折後）", formatHKD(result.actualPremiumHKD)));
+  lines.push(pad("銀行貸款額", formatHKD(result.loanAmountHKD)));
+  lines.push(pad("首期金額", formatHKD(result.downPaymentHKD)));
+  lines.push(pad("年利率", formatPct(result.annualRatePct)));
+  lines.push(pad("每月利息", formatHKD(result.monthlyInterestHKD)));
+  lines.push(pad("每年利息", formatHKD(result.annualInterestHKD)));
+
+  const validYears = result.yearlyResults.filter((y) => y.cashValueHKD !== null);
+  if (validYears.length > 0) {
+    lines.push("");
+    lines.push("《各年退保分析》");
+    lines.push("═".repeat(30));
+    // header
+    lines.push("年份\t\u73fe金價值\t已付利息\t退保淨值\tIRR\t簡單利率");
+    validYears.forEach((yr) => {
+      const breakEvenTag = yr.isProfit === true &&
+        (result.yearlyResults[yr.year - 2]?.isProfit !== true || yr.year === 1)
+        ? " ★回本" : "";
+      const irr = yr.irr != null ? formatPct(yr.irr, 2) : "—";
+      const sir = yr.simpleInterestRate != null ? formatPct(yr.simpleInterestRate, 2) : "—";
+      lines.push(
+        `第${yr.year}年${breakEvenTag}\t${yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—"}\t${formatHKD(yr.totalInterestPaidHKD)}\t${yr.netSurrenderValueHKD != null ? formatHKD(yr.netSurrenderValueHKD) : "—"}\t${irr}\t${sir}`
+      );
+    });
+  }
+
+  lines.push("");
+  lines.push("—".repeat(20));
+  lines.push("以上計算結果僅供參考，美元兌港元匯率以 7.8 計算。");
+  lines.push("實際利率及貸款條款以銀行最終批核為準。");
+
+  return lines.join("\n");
+}
+
+function CopyResultButton({
+  result,
+}: {
+  result: ReturnType<typeof calculate>;
+}) {
+  const [copied, setCopied] = useState(false);
+  if (!result) return null;
+
+  const handleCopy = async () => {
+    const text = buildCopyText(result);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      toast.success("已複製到剪貼簿！可直接貼入 WhatsApp 或電郵。");
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Fallback for older browsers
+      const el = document.createElement("textarea");
+      el.value = buildCopyText(result);
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      document.body.removeChild(el);
+      setCopied(true);
+      toast.success("已複製！");
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, delay: 0.15, ease: [0.23, 1, 0.32, 1] }}
+    >
+      <Button
+        onClick={handleCopy}
+        className={`w-full h-12 text-sm font-semibold gap-2 transition-all duration-200 ${
+          copied
+            ? "bg-[oklch(0.52_0.14_160)] hover:bg-[oklch(0.52_0.14_160)] text-white"
+            : "bg-[oklch(0.22_0.07_255)] hover:bg-[oklch(0.30_0.07_255)] text-[oklch(0.93_0.01_80)]"
+        }`}
+      >
+        {copied ? (
+          <>
+            <Check className="w-4 h-4" />
+            已複製！
+          </>
+        ) : (
+          <>
+            <Copy className="w-4 h-4" />
+            複製結果（可貼入 WhatsApp / 電郵）
+          </>
+        )}
+      </Button>
+    </motion.div>
+  );
+}
+
 // ─── HIBOR Status Bar ─────────────────────────────────────────────────────────
 
 function HiborStatusBar() {
@@ -912,6 +1019,7 @@ export default function Home() {
                 >
                   <ResultSummaryCard result={result} />
                   <YearlyResultsTable result={result} />
+                  <CopyResultButton result={result} />
 
                   {/* Disclaimer */}
                   <p className="text-xs text-[oklch(0.60_0.03_255)] text-center pb-4">

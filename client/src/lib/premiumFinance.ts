@@ -301,11 +301,13 @@ export function calculate(
       );
     }
 
-    // Simple Interest Rate = 退保淨值 / 首期金額 / 年數 × 100%
-    // 代表客人每年平均從首期投入獲得的簡單回報
+    // Simple Interest Rate = (退保淨值 - 首期) / 首期 × 100%
+    // 即客人以首期為本金，退保時的總回報率（未考慮時間價值）
+    // 只有正數才有意義，負數返回 null（不顯示）
     let simpleInterestRate: number | null = null;
     if (downPaymentHKD > 0) {
-      simpleInterestRate = (netSurrenderValueHKD / downPaymentHKD / year) * 100;
+      const raw = ((netSurrenderValueHKD - downPaymentHKD) / downPaymentHKD) * 100;
+      simpleInterestRate = raw > 0 ? raw : null;
     }
 
     return {
