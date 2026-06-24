@@ -160,16 +160,25 @@ export function calculateIRR(
   // 退保時收回：現金價值 − 貸款額
   const surrenderProceeds = cashValueHKD - loanAmountHKD;
 
-  // 構建月度現金流
-  // t=0: 付首期（負）
-  // t=1..totalMonths: 每月月頭付利息（負）
-  // t=totalMonths: 額外加回退保所得（正）
-  const cashFlows: number[] = new Array(totalMonths + 1).fill(0);
-  cashFlows[0] = -downPaymentHKD;
-  for (let t = 1; t <= totalMonths; t++) {
+  // 構建月度現金流（月頭付息， Annuity Due）
+  //
+  // 時間軸：
+  //   t=0 : 付首期 + 第1個月利息（同一天）
+  //   t=1 : 第2個月利息
+  //   t=2 : 第3個月利息
+  //   ...
+  //   t=totalMonths-1 : 最後一個月利息 + 退保收回（現金價值−貸款額）
+  //
+  // 整個數組共 totalMonths 個元素（t=0..totalMonths-1）
+  const cashFlows: number[] = new Array(totalMonths).fill(0);
+  // t=0: 首期 + 第1個月利息
+  cashFlows[0] = -downPaymentHKD - monthlyInterestHKD;
+  // t=1..totalMonths-2: 兩至倒數第二個月的利息
+  for (let t = 1; t <= totalMonths - 2; t++) {
     cashFlows[t] = -monthlyInterestHKD;
   }
-  cashFlows[totalMonths] += surrenderProceeds; // 退保年收回
+  // t=totalMonths-1: 最後一個月利息 + 退保收回
+  cashFlows[totalMonths - 1] = -monthlyInterestHKD + surrenderProceeds;
 
   // 檢查是否有正負現金流（否則 IRR 無解）
   const hasPositive = cashFlows.some((cf) => cf > 0);
