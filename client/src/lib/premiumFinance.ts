@@ -211,8 +211,8 @@ export function calculateIRR(
   const finalNpv = npv(cashFlows, r);
   if (Math.abs(finalNpv) > downPaymentHKD * 0.01) return null;
 
-  // 年化 IRR = (1 + 月利率)^12 − 1
-  const annualIRR = (Math.pow(1 + r, 12) - 1) * 100;
+  // 年化 IRR = 月利率 × 12（簡單年化，即名義年利率 APR）
+  const annualIRR = r * 12 * 100;
   return annualIRR;
 }
 
