@@ -99,11 +99,11 @@ export function generateResultImage(
   const SUM_ROWS    = 6;
   const SUM_H       = SUM_TITLE_H + SUM_ROWS * SUM_ROW_H;
 
-  // 表格
+  // 表格（移除表頭行，直接從標題後顯示資料）
   const TBL_TITLE_H  = 32;
-  const TBL_HEAD_H   = 24;
+  const TBL_HEAD_H   = 0;  // 移除表頭行
   const TBL_ROW_H    = 28;
-  const TBL_H        = TBL_TITLE_H + TBL_HEAD_H + validYears.length * TBL_ROW_H;
+  const TBL_H        = TBL_TITLE_H + validYears.length * TBL_ROW_H;
 
   const FOOTER_H = 32;
 
@@ -244,38 +244,19 @@ export function generateResultImage(
     font(ctx, 10, "bold", "Georgia, serif");
     txt(ctx, "各年退保分析", PAD + 14, y + TBL_TITLE_H * 0.68, C.gold);
 
-    // 表頭行
-    const headY = y + TBL_TITLE_H;
-    ctx.fillStyle = "rgba(255,255,255,0.07)";
-    ctx.fillRect(PAD, headY, INNER_W, TBL_HEAD_H);
-
-    // 欄位定義（x 為右邊界 for right-align，左邊界 for left-align）
+    // 欄位定義
     const COL = {
-      year:   { x: PAD + 10,        align: "left"  as CanvasTextAlign },
-      cv:     { x: PAD + 96,        align: "right" as CanvasTextAlign },
-      int:    { x: PAD + 172,       align: "right" as CanvasTextAlign },
-      net:    { x: PAD + 252,       align: "right" as CanvasTextAlign },
-      irr:    { x: PAD + 314,       align: "right" as CanvasTextAlign },
+      year:   { x: PAD + 10,          align: "left"  as CanvasTextAlign },
+      cv:     { x: PAD + 96,          align: "right" as CanvasTextAlign },
+      int:    { x: PAD + 172,         align: "right" as CanvasTextAlign },
+      net:    { x: PAD + 252,         align: "right" as CanvasTextAlign },
+      irr:    { x: PAD + 314,         align: "right" as CanvasTextAlign },
       sir:    { x: PAD + INNER_W - 6, align: "right" as CanvasTextAlign },
     };
 
-    const heads = [
-      { label: "年份",   ...COL.year },
-      { label: "現金價值", ...COL.cv },
-      { label: "已付利息", ...COL.int },
-      { label: "退保淨值", ...COL.net },
-      { label: "IRR",    ...COL.irr },
-      { label: "簡單利率", ...COL.sir },
-    ];
-
-    font(ctx, 7.5, "600");
-    heads.forEach(h => {
-      txt(ctx, h.label, h.x, headY + TBL_HEAD_H * 0.7, "rgba(255,255,255,0.65)", h.align);
-    });
-
-    // 資料行
+    // 資料行（直接從標題後開始）
     validYears.forEach((yr, idx) => {
-      const trY = headY + TBL_HEAD_H + idx * TBL_ROW_H;
+      const trY = y + TBL_TITLE_H + idx * TBL_ROW_H;
       const isLast = idx === validYears.length - 1;
 
       // 行背景
