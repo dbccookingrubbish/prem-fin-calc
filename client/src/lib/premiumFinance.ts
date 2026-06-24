@@ -139,74 +139,72 @@ function npv(cashFlows: number[], rate: number): number {
 /**
  * 計算 IRR（內部回報率）使用 Newton-Raphson 迭代法
  *
- * 現金流定義（客人角度）：
- * - 第0年：-首期金額（支出）
- * - 第1年至第(N-1)年：-每年利息（支出，只付息不還本）
- * - 第N年：-每年利息 + (現金價值 - 貸款額)（最後一年付利息並退保收回淨值）
+ * 現金流定義（客人角度，按月計算）：
+ * - 第 0 期：付首期（負）
+ * - 第 1 至 N×12 期：每月月頭付利息（負）
+ * - 第 N×12 期額外加回：退保收回 = 現金價值 − 貸款額（還清本金）
  *
- * 注意：若首期金額為0或退保淨值為負，IRR 無意義，返回 null
+ * 輸出年化 IRR = (1 + 月利率)^12 − 1
  */
 export function calculateIRR(
   downPaymentHKD: number,
-  annualInterestHKD: number,
+  monthlyInterestHKD: number,
   cashValueHKD: number,
   loanAmountHKD: number,
   years: number
 ): number | null {
   if (downPaymentHKD <= 0 || years <= 0) return null;
 
-  // 退保時收回：現金價值 - 貸款額（還清貸款本金後剩餘）
+  const totalMonths = years * 12;
+
+  // 退保時收回：現金價值 − 貸款額
   const surrenderProceeds = cashValueHKD - loanAmountHKD;
 
-  // 構建現金流數組
-  // 第0年：投入首期
-  // 第1~N年：每年付利息
-  // 第N年額外加回退保所得
-  const cashFlows: number[] = [-downPaymentHKD];
-  for (let t = 1; t <= years; t++) {
-    if (t < years) {
-      cashFlows.push(-annualInterestHKD);
-    } else {
-      // 最後一年：付利息 + 退保收回
-      cashFlows.push(-annualInterestHKD + surrenderProceeds);
-    }
+  // 構建月度現金流
+  // t=0: 付首期（負）
+  // t=1..totalMonths: 每月月頭付利息（負）
+  // t=totalMonths: 額外加回退保所得（正）
+  const cashFlows: number[] = new Array(totalMonths + 1).fill(0);
+  cashFlows[0] = -downPaymentHKD;
+  for (let t = 1; t <= totalMonths; t++) {
+    cashFlows[t] = -monthlyInterestHKD;
   }
+  cashFlows[totalMonths] += surrenderProceeds; // 退保年收回
 
-  // 檢查是否有正現金流（否則 IRR 無解）
+  // 檢查是否有正負現金流（否則 IRR 無解）
   const hasPositive = cashFlows.some((cf) => cf > 0);
   const hasNegative = cashFlows.some((cf) => cf < 0);
   if (!hasPositive || !hasNegative) return null;
 
-  // Newton-Raphson 迭代
-  let rate = 0.05; // 初始猜測 5%
-  const MAX_ITER = 200;
-  const TOLERANCE = 1e-8;
+  // Newton-Raphson 迭代（求月利率）
+  let r = 0.005; // 初始猜測 0.5%/月
+  const MAX_ITER = 300;
+  const TOLERANCE = 1e-10;
 
   for (let i = 0; i < MAX_ITER; i++) {
-    const n = npv(cashFlows, rate);
-    // 數值微分求導數
-    const dn =
-      cashFlows.reduce(
-        (acc, cf, t) => acc - (t * cf) / Math.pow(1 + rate, t + 1),
-        0
-      );
-    if (Math.abs(dn) < 1e-12) break;
-    const newRate = rate - n / dn;
-    if (Math.abs(newRate - rate) < TOLERANCE) {
-      rate = newRate;
+    const n = npv(cashFlows, r);
+    const dn = cashFlows.reduce(
+      (acc, cf, t) => acc - (t * cf) / Math.pow(1 + r, t + 1),
+      0
+    );
+    if (Math.abs(dn) < 1e-14) break;
+    const newR = r - n / dn;
+    if (Math.abs(newR - r) < TOLERANCE) {
+      r = newR;
       break;
     }
-    rate = newRate;
-    // 防止發散
-    if (rate < -0.999) rate = -0.999;
-    if (rate > 100) rate = 100;
+    r = newR;
+    if (r < -0.9999) r = -0.9999;
+    if (r > 10) r = 10; // 月利率上限 1000%
   }
 
-  // 驗證結果
-  const finalNpv = npv(cashFlows, rate);
-  if (Math.abs(finalNpv) > downPaymentHKD * 0.01) return null; // 未收斂
+  // 驗證收斂
+  const finalNpv = npv(cashFlows, r);
+  if (Math.abs(finalNpv) > downPaymentHKD * 0.01) return null;
 
-  return rate * 100; // 轉換為百分比
+  // 年化 IRR = (1 + 月利率)^12 − 1
+  const annualIRR = (Math.pow(1 + r, 12) - 1) * 100;
+  return annualIRR;
 }
 
 /**
@@ -289,12 +287,12 @@ export function calculate(
       cashValueHKD - loanAmountHKD - totalInterestPaidHKD;
     const isProfit = netSurrenderValueHKD >= 0;
 
-    // IRR：只有首期 > 0 才有意義
+    // IRR：按月計算，每月月頭付利息，最後輸出年化 IRR
     let irr: number | null = null;
     if (downPaymentHKD > 0) {
       irr = calculateIRR(
         downPaymentHKD,
-        annualInterestHKD,
+        monthlyInterestHKD,
         cashValueHKD,
         loanAmountHKD,
         year
