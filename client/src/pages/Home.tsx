@@ -495,21 +495,43 @@ function SaveImageButton({
       }
 
       const html2canvas = (await import("html2canvas")).default;
-      const canvas = await html2canvas(target, {
-        backgroundColor: "#f7f5f0",
-        scale: 2,           // 高清 Retina
-        useCORS: true,
-        logging: false,
-        windowWidth: target.scrollWidth,
-        windowHeight: target.scrollHeight,
+
+      // 截圖前先移除所有外部圖片（避免 CORS taint）
+      const externalImgs = target.querySelectorAll<HTMLImageElement>("img");
+      const imgOrigSrc: string[] = [];
+      externalImgs.forEach((img, i) => {
+        imgOrigSrc[i] = img.src;
+        img.src = ""; // 暫時移除
+        img.style.display = "none";
       });
+
+      let canvas: HTMLCanvasElement;
+      try {
+        canvas = await html2canvas(target, {
+          backgroundColor: "#f7f5f0",
+          scale: 2,
+          useCORS: false,
+          allowTaint: false,
+          logging: false,
+          windowWidth: target.scrollWidth + 32,
+          windowHeight: target.scrollHeight,
+        });
+      } finally {
+        // 截圖完成後恢復圖片
+        externalImgs.forEach((img, i) => {
+          img.src = imgOrigSrc[i];
+          img.style.display = "";
+        });
+      }
 
       // 下載圖片
       const link = document.createElement("a");
-      const safeName = (planName || "保費融資方案").replace(/[/\\:*?"<>|]/g, "_");
+      const safeName = (planName || "保費融資方案").replace(/[\/\\:*?"<>|]/g, "_");
       link.download = `${safeName}.png`;
       link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link);
       link.click();
+      document.body.removeChild(link);
 
       setSaved(true);
       toast.success("圖片已儲存！可直接分享給客戶。");
