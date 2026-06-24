@@ -9,10 +9,14 @@
  * 5. 每年利息 = 銀行貸款額 × 年利率
  * 6. 各年退保淨值 = 當年現金價值（HKD）- 銀行貸款額 - 截至當年已付利息總額
  *
- * 利率計算：
- * - 大P（Prime）= 5.25%，細P = 5%
- * - H（HIBOR）= 自動抓取，通常用 1個月 HIBOR
- * - 最終利率 = 基準利率 ± 調整幅度
+ * IRR 計算（以客人角度）：
+ * - 現金流：第0年 = -首期金額（投入），第1~N年 = -每年利息（持續支出），
+ *   第N年退保時額外加回 退保淨值（即現金價值 - 貸款額）
+ * - 用 Newton-Raphson 法求解 NPV=0 時的折現率
+ *
+ * Simple Interest Rate：
+ * - 退保淨值 / 首期金額 / 年數 × 100%
+ * - 即每年平均回報率（未考慮時間價值）
  */
 
 export const USD_TO_HKD = 7.8;
@@ -62,8 +66,18 @@ export interface YearlyResult {
   totalInterestPaidHKD: number;
   /** 退保淨值（HKD）= 現金價值 - 貸款額 - 已付利息 */
   netSurrenderValueHKD: number | null;
-  /** 退保淨值是否為正 */
+  /** 退保淨值是否為正（回本） */
   isProfit: boolean | null;
+  /**
+   * IRR（%）：以首期金額為投入，每年付利息，第N年退保收回（現金價值-貸款額）
+   * 若無法計算則為 null
+   */
+  irr: number | null;
+  /**
+   * Simple Interest Rate（%）：退保淨值 / 首期金額 / 年數 × 100
+   * 即每年平均簡單回報率
+   */
+  simpleInterestRate: number | null;
 }
 
 export interface PremiumFinanceResult {
@@ -94,7 +108,7 @@ export function toHKD(amount: number, currency: Currency): number {
 }
 
 /**
- * 格式化港幣金額（加千位分隔符，保留2位小數）
+ * 格式化港幣金額（加千位分隔符）
  */
 export function formatHKD(amount: number): string {
   return new Intl.NumberFormat("zh-HK", {
@@ -110,6 +124,89 @@ export function formatHKD(amount: number): string {
  */
 export function formatPct(pct: number, decimals = 2): string {
   return `${pct.toFixed(decimals)}%`;
+}
+
+/**
+ * 計算 NPV（淨現值）
+ * cashFlows[0] = 第0年現金流（通常為負，即投入）
+ * cashFlows[1..N] = 第1~N年現金流
+ * rate = 折現率（小數，例如 0.05 = 5%）
+ */
+function npv(cashFlows: number[], rate: number): number {
+  return cashFlows.reduce((acc, cf, t) => acc + cf / Math.pow(1 + rate, t), 0);
+}
+
+/**
+ * 計算 IRR（內部回報率）使用 Newton-Raphson 迭代法
+ *
+ * 現金流定義（客人角度）：
+ * - 第0年：-首期金額（支出）
+ * - 第1年至第(N-1)年：-每年利息（支出，只付息不還本）
+ * - 第N年：-每年利息 + (現金價值 - 貸款額)（最後一年付利息並退保收回淨值）
+ *
+ * 注意：若首期金額為0或退保淨值為負，IRR 無意義，返回 null
+ */
+export function calculateIRR(
+  downPaymentHKD: number,
+  annualInterestHKD: number,
+  cashValueHKD: number,
+  loanAmountHKD: number,
+  years: number
+): number | null {
+  if (downPaymentHKD <= 0 || years <= 0) return null;
+
+  // 退保時收回：現金價值 - 貸款額（還清貸款本金後剩餘）
+  const surrenderProceeds = cashValueHKD - loanAmountHKD;
+
+  // 構建現金流數組
+  // 第0年：投入首期
+  // 第1~N年：每年付利息
+  // 第N年額外加回退保所得
+  const cashFlows: number[] = [-downPaymentHKD];
+  for (let t = 1; t <= years; t++) {
+    if (t < years) {
+      cashFlows.push(-annualInterestHKD);
+    } else {
+      // 最後一年：付利息 + 退保收回
+      cashFlows.push(-annualInterestHKD + surrenderProceeds);
+    }
+  }
+
+  // 檢查是否有正現金流（否則 IRR 無解）
+  const hasPositive = cashFlows.some((cf) => cf > 0);
+  const hasNegative = cashFlows.some((cf) => cf < 0);
+  if (!hasPositive || !hasNegative) return null;
+
+  // Newton-Raphson 迭代
+  let rate = 0.05; // 初始猜測 5%
+  const MAX_ITER = 200;
+  const TOLERANCE = 1e-8;
+
+  for (let i = 0; i < MAX_ITER; i++) {
+    const n = npv(cashFlows, rate);
+    // 數值微分求導數
+    const dn =
+      cashFlows.reduce(
+        (acc, cf, t) => acc - (t * cf) / Math.pow(1 + rate, t + 1),
+        0
+      );
+    if (Math.abs(dn) < 1e-12) break;
+    const newRate = rate - n / dn;
+    if (Math.abs(newRate - rate) < TOLERANCE) {
+      rate = newRate;
+      break;
+    }
+    rate = newRate;
+    // 防止發散
+    if (rate < -0.999) rate = -0.999;
+    if (rate > 100) rate = 100;
+  }
+
+  // 驗證結果
+  const finalNpv = npv(cashFlows, rate);
+  if (Math.abs(finalNpv) > downPaymentHKD * 0.01) return null; // 未收斂
+
+  return rate * 100; // 轉換為百分比
 }
 
 /**
@@ -170,7 +267,7 @@ export function calculate(
   const annualInterestHKD = loanAmountHKD * (annualRatePct / 100);
   const monthlyInterestHKD = annualInterestHKD / 12;
 
-  // 8. 各年退保分析
+  // 8. 各年退保分析（含 IRR 及 Simple Interest Rate）
   const yearlyResults: YearlyResult[] = cashValues.map((cv, idx) => {
     const year = idx + 1;
     const totalInterestPaidHKD = annualInterestHKD * year;
@@ -182,19 +279,43 @@ export function calculate(
         totalInterestPaidHKD,
         netSurrenderValueHKD: null,
         isProfit: null,
+        irr: null,
+        simpleInterestRate: null,
       };
     }
 
     const cashValueHKD = toHKD(cv, cashValueCurrency);
     const netSurrenderValueHKD =
       cashValueHKD - loanAmountHKD - totalInterestPaidHKD;
+    const isProfit = netSurrenderValueHKD >= 0;
+
+    // IRR：只有首期 > 0 才有意義
+    let irr: number | null = null;
+    if (downPaymentHKD > 0) {
+      irr = calculateIRR(
+        downPaymentHKD,
+        annualInterestHKD,
+        cashValueHKD,
+        loanAmountHKD,
+        year
+      );
+    }
+
+    // Simple Interest Rate = 退保淨值 / 首期金額 / 年數 × 100%
+    // 代表客人每年平均從首期投入獲得的簡單回報
+    let simpleInterestRate: number | null = null;
+    if (downPaymentHKD > 0) {
+      simpleInterestRate = (netSurrenderValueHKD / downPaymentHKD / year) * 100;
+    }
 
     return {
       year,
       cashValueHKD,
       totalInterestPaidHKD,
       netSurrenderValueHKD,
-      isProfit: netSurrenderValueHKD >= 0,
+      isProfit,
+      irr,
+      simpleInterestRate,
     };
   });
 

@@ -219,34 +219,40 @@ function ResultSummaryCard({
 
   const items = [
     {
-      label: "首期金額",
-      value: formatHKD(result.downPaymentHKD),
-      highlight: true,
+      label: "實際保費（折後）",
+      value: formatHKD(result.actualPremiumHKD),
+      highlight: false,
+      sub: false,
     },
     {
       label: "銀行貸款額",
       value: formatHKD(result.loanAmountHKD),
-      highlight: false,
+      highlight: true,
+      sub: false,
     },
     {
-      label: "實際保費（折後）",
-      value: formatHKD(result.actualPremiumHKD),
-      highlight: false,
+      label: "首期金額",
+      value: formatHKD(result.downPaymentHKD),
+      highlight: true,
+      sub: false,
     },
     {
       label: "年利率",
       value: formatPct(result.annualRatePct),
       highlight: false,
+      sub: false,
     },
     {
       label: "每月利息",
       value: formatHKD(result.monthlyInterestHKD),
       highlight: false,
+      sub: false,
     },
     {
       label: "每年利息",
       value: formatHKD(result.annualInterestHKD),
       highlight: false,
+      sub: false,
     },
   ];
 
@@ -274,14 +280,18 @@ function ResultSummaryCard({
             <div key={item.label}>
               <div
                 className={`flex items-center justify-between px-5 py-3 ${
-                  item.highlight
+                  item.label === "首期金額"
+                    ? "bg-[oklch(0.22_0.07_255)]"
+                    : item.label === "銀行貸款額"
                     ? "bg-[oklch(0.97_0.015_85)]"
                     : "bg-white"
                 }`}
               >
                 <span
                   className={`text-sm ${
-                    item.highlight
+                    item.label === "首期金額"
+                      ? "font-semibold text-[oklch(0.78_0.12_85)]"
+                      : item.label === "銀行貸款額"
                       ? "font-semibold text-[oklch(0.22_0.07_255)]"
                       : "text-[oklch(0.40_0.05_255)]"
                   }`}
@@ -289,10 +299,12 @@ function ResultSummaryCard({
                   {item.label}
                 </span>
                 <span
-                  className={`fin-number font-semibold ${
-                    item.highlight
+                  className={`fin-number font-bold ${
+                    item.label === "首期金額"
+                      ? "text-white text-xl"
+                      : item.label === "銀行貸款額"
                       ? "text-[oklch(0.22_0.07_255)] text-lg"
-                      : "text-[oklch(0.22_0.07_255)] text-base"
+                      : "text-[oklch(0.22_0.07_255)] text-base font-semibold"
                   }`}
                 >
                   {item.value}
@@ -338,76 +350,129 @@ function YearlyResultsTable({
             各年退保分析
           </h3>
           <p className="text-[oklch(0.70_0.04_255)] text-xs mt-0.5">
-            退保淨值 = 現金價值 − 貸款額 − 已付利息
+            退保淨值 = 現金價值 − 貸款額 − 已付利息　|　IRR 及簡單利率以首期金額為基準
           </p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm min-w-[640px]">
             <thead>
               <tr className="bg-[oklch(0.93_0.01_80)] border-b border-[oklch(0.88_0.01_80)]">
-                <th className="text-left px-4 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide">
+                <th className="text-left px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
                   年份
                 </th>
-                <th className="text-right px-4 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide">
+                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
                   現金價值
                 </th>
-                <th className="text-right px-4 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide">
+                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
                   已付利息
                 </th>
-                <th className="text-right px-4 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide">
+                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
                   退保淨值
+                </th>
+                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
+                  IRR
+                </th>
+                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
+                  簡單利率
                 </th>
               </tr>
             </thead>
             <tbody>
-              {validYears.map((yr, idx) => (
-                <motion.tr
-                  key={yr.year}
-                  initial={{ opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{
-                    duration: 0.2,
-                    delay: idx * 0.04,
-                    ease: [0.23, 1, 0.32, 1],
-                  }}
-                  className={`border-b border-[oklch(0.92_0.004_80)] ${
-                    idx % 2 === 0 ? "bg-white" : "bg-[oklch(0.985_0.003_80)]"
-                  }`}
-                >
-                  <td className="px-4 py-3 font-medium text-[oklch(0.22_0.07_255)]">
-                    第 {yr.year} 年
-                  </td>
-                  <td className="px-4 py-3 text-right fin-number text-[oklch(0.30_0.05_255)]">
-                    {yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—"}
-                  </td>
-                  <td className="px-4 py-3 text-right fin-number text-[oklch(0.50_0.03_255)]">
-                    {formatHKD(yr.totalInterestPaidHKD)}
-                  </td>
-                  <td className="px-4 py-3 text-right fin-number font-semibold">
-                    {yr.netSurrenderValueHKD != null ? (
-                      <span
-                        className={`flex items-center justify-end gap-1 ${
-                          yr.isProfit
-                            ? "text-[oklch(0.52_0.14_160)]"
-                            : "text-[oklch(0.55_0.20_25)]"
-                        }`}
-                      >
-                        {yr.isProfit ? (
-                          <TrendingUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <TrendingDown className="w-3.5 h-3.5" />
+              {validYears.map((yr, idx) => {
+                // 標記首個回本年份
+                const isBreakEven =
+                  yr.isProfit === true &&
+                  (idx === 0 || validYears[idx - 1]?.isProfit !== true);
+                return (
+                  <motion.tr
+                    key={yr.year}
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{
+                      duration: 0.2,
+                      delay: idx * 0.04,
+                      ease: [0.23, 1, 0.32, 1],
+                    }}
+                    className={`border-b border-[oklch(0.92_0.004_80)] ${
+                      isBreakEven
+                        ? "bg-[oklch(0.96_0.04_160)]"
+                        : idx % 2 === 0
+                        ? "bg-white"
+                        : "bg-[oklch(0.985_0.003_80)]"
+                    }`}
+                  >
+                    <td className="px-3 py-3 font-medium text-[oklch(0.22_0.07_255)] whitespace-nowrap">
+                      <span className="flex items-center gap-1.5">
+                        第 {yr.year} 年
+                        {isBreakEven && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-[oklch(0.52_0.14_160)] text-white leading-none">
+                            回本
+                          </span>
                         )}
-                        {formatHKD(yr.netSurrenderValueHKD)}
                       </span>
-                    ) : (
-                      <span className="text-[oklch(0.60_0.03_255)] flex items-center justify-end gap-1">
-                        <Minus className="w-3.5 h-3.5" />
-                        N/A
-                      </span>
-                    )}
-                  </td>
-                </motion.tr>
-              ))}
+                    </td>
+                    <td className="px-3 py-3 text-right fin-number text-[oklch(0.30_0.05_255)] whitespace-nowrap">
+                      {yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—"}
+                    </td>
+                    <td className="px-3 py-3 text-right fin-number text-[oklch(0.50_0.03_255)] whitespace-nowrap">
+                      {formatHKD(yr.totalInterestPaidHKD)}
+                    </td>
+                    <td className="px-3 py-3 text-right fin-number font-semibold whitespace-nowrap">
+                      {yr.netSurrenderValueHKD != null ? (
+                        <span
+                          className={`flex items-center justify-end gap-1 ${
+                            yr.isProfit
+                              ? "text-[oklch(0.52_0.14_160)]"
+                              : "text-[oklch(0.55_0.20_25)]"
+                          }`}
+                        >
+                          {yr.isProfit ? (
+                            <TrendingUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <TrendingDown className="w-3.5 h-3.5" />
+                          )}
+                          {formatHKD(yr.netSurrenderValueHKD)}
+                        </span>
+                      ) : (
+                        <span className="text-[oklch(0.60_0.03_255)] flex items-center justify-end gap-1">
+                          <Minus className="w-3.5 h-3.5" />
+                          N/A
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-right fin-number font-semibold whitespace-nowrap">
+                      {yr.irr != null ? (
+                        <span
+                          className={`${
+                            yr.irr >= 0
+                              ? "text-[oklch(0.52_0.14_160)]"
+                              : "text-[oklch(0.55_0.20_25)]"
+                          }`}
+                        >
+                          {formatPct(yr.irr, 2)}
+                        </span>
+                      ) : (
+                        <span className="text-[oklch(0.60_0.03_255)]">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-right fin-number font-semibold whitespace-nowrap">
+                      {yr.simpleInterestRate != null ? (
+                        <span
+                          className={`${
+                            yr.simpleInterestRate >= 0
+                              ? "text-[oklch(0.52_0.14_160)]"
+                              : "text-[oklch(0.55_0.20_25)]"
+                          }`}
+                        >
+                          {formatPct(yr.simpleInterestRate, 2)}
+                        </span>
+                      ) : (
+                        <span className="text-[oklch(0.60_0.03_255)]">—</span>
+                      )}
+                    </td>
+                  </motion.tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
