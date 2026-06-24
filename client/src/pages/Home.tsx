@@ -355,26 +355,26 @@ function YearlyResultsTable({
             退保淨值 = 現金價值 − 貸款額 − 已付利息　|　IRR 及簡單利率以首期金額為基準
           </p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[640px]">
+        <div className="overflow-x-auto -mx-0">
+          <table className="w-full text-xs">
             <thead>
               <tr className="bg-[oklch(0.93_0.01_80)] border-b border-[oklch(0.88_0.01_80)]">
-                <th className="text-left px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
+                <th className="text-left px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
                   年份
                 </th>
-                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
+                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
                   現金價值
                 </th>
-                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
+                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
                   已付利息
                 </th>
-                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
+                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
                   退保淨值
                 </th>
-                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
+                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
                   IRR
                 </th>
-                <th className="text-right px-3 py-2.5 text-[oklch(0.30_0.05_255)] font-semibold text-xs uppercase tracking-wide whitespace-nowrap">
+                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
                   簡單利率
                 </th>
               </tr>
@@ -394,16 +394,16 @@ function YearlyResultsTable({
                       idx % 2 === 0 ? "bg-white" : "bg-[oklch(0.985_0.003_80)]"
                     }`}
                   >
-                    <td className="px-3 py-3 font-medium text-[oklch(0.22_0.07_255)] whitespace-nowrap">
+                    <td className="px-2 py-2.5 font-medium text-[oklch(0.22_0.07_255)] whitespace-nowrap">
                       第 {yr.year} 年
                     </td>
-                    <td className="px-3 py-3 text-right fin-number text-[oklch(0.30_0.05_255)] whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right fin-number text-[oklch(0.30_0.05_255)]">
                       {yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—"}
                     </td>
-                    <td className="px-3 py-3 text-right fin-number text-[oklch(0.50_0.03_255)] whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right fin-number text-[oklch(0.50_0.03_255)]">
                       {formatHKD(yr.totalInterestPaidHKD)}
                     </td>
-                    <td className="px-3 py-3 text-right fin-number font-semibold whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right fin-number font-semibold">
                       {yr.netSurrenderValueHKD != null ? (
                         <span
                           className={`flex items-center justify-end gap-1 ${
@@ -426,7 +426,7 @@ function YearlyResultsTable({
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right fin-number font-semibold whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right fin-number font-semibold">
                       {yr.irr != null ? (
                         <span
                           className={`${
@@ -441,7 +441,7 @@ function YearlyResultsTable({
                         <span className="text-[oklch(0.60_0.03_255)]">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right fin-number font-semibold whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right fin-number font-semibold">
                       {yr.simpleInterestRate != null ? (
                         <span
                           className={`${
@@ -633,7 +633,7 @@ export default function Home() {
   const [surrenderCurrency, setSurrenderCurrency] = useState<Currency>("USD");
   const [loanToValue, setLoanToValue] = useState("");
   const [premiumDiscount, setPremiumDiscount] = useState("");
-  const [rateType, setRateType] = useState<RateType>("hibor");
+  const [rateType, setRateType] = useState<RateType>("small_p");
   const [rateDirection, setRateDirection] = useState<RateDirection>("minus");
   const [rateSpread, setRateSpread] = useState("");
   const [cashValues, setCashValues] = useState<string[]>(Array(10).fill(""));

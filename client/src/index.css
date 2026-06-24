@@ -119,6 +119,11 @@
     font-family: 'IBM Plex Sans', system-ui, sans-serif;
     font-feature-settings: "tnum" 1;
   }
+  input::placeholder,
+  textarea::placeholder {
+    color: oklch(0.72 0.01 255);
+    opacity: 1;
+  }
   h1, h2, h3 {
     font-family: 'Playfair Display', Georgia, serif;
   }
