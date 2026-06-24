@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { useHibor } from "@/hooks/useHibor";
-import { generateResultImage } from "@/lib/generateImage";
+import { generateResultImage, saveOrShareImage } from "@/lib/generateImage";
 import {
   calculate,
   formatHKD,
@@ -486,20 +486,13 @@ function SaveImageButton({
   const [saved, setSaved] = useState(false);
   if (!result) return null;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setSaving(true);
     try {
       // 用純 Canvas API 手動繪製，完全不依賴 html2canvas，無 CORS 問題
-      const dataUrl = generateResultImage(result, planName, hiborDate);
-
-      const link = document.createElement("a");
-      const safeName = (planName || "保費融資方案").replace(/[\/\\:*?"<>|]/g, "_");
-      link.download = `${safeName}.png`;
-      link.href = dataUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
+      const canvas = generateResultImage(result, planName, hiborDate);
+      // iOS/Android 用 Web Share API 直接分享（可儲存到相簿），桌面直接下載
+      await saveOrShareImage(canvas, planName || "保費融資方案");
       setSaved(true);
       toast.success("圖片已儲存！可直接分享給客戶。");
       setTimeout(() => setSaved(false), 3000);
