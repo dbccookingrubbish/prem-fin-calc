@@ -1,77 +1,62 @@
 /**
- * generateImage.ts
- * 用純 Canvas API 繪製保費融資結果圖片。
- * - 所有座標直接用實際像素，不做 SCALE 乘法，避免錯位
- * - canvas.width/height 設為 2x，再用 ctx.scale(2,2) 統一縮放
- * - 支援 Web Share API（iOS 可直接儲存到相簿）
+ * generateImage.ts — 完全對照用戶截圖版面重寫
+ *
+ * 版面結構：
+ * 1. 頂部標題欄（深藍）：「保費融資方案」小標 + 方案名稱大字
+ * 2. 融資方案摘要卡：深藍標題欄 + 白底六行數據（行距寬）
+ * 3. 各年退保表格：深藍標題欄（含副標）+ 欄位表頭 + 資料行
+ * 4. 底部免責聲明
+ *
+ * 技術：ctx.scale(2,2) 統一 2x Retina，所有座標用邏輯像素
  */
 
 import { formatHKD, formatPct, type PremiumFinanceResult } from "./premiumFinance";
 
-// ─── 顏色 ────────────────────────────────────────────────────────────────────
 const C = {
-  navy:      "#1a2744",
-  gold:      "#c9a84c",
-  ivory:     "#f7f5f0",
-  ivoryDark: "#ede9e0",
-  border:    "#ddd8cc",
-  text:      "#1a2744",
-  textMid:   "#4a5568",
-  textLight: "#8898aa",
-  profit:    "#2d7a5a",
-  loss:      "#c0392b",
-  white:     "#ffffff",
-  rowAlt:    "#f9f7f3",
-  goldBg:    "rgba(201,168,76,0.10)",
+  navy:    "#1a2744",
+  gold:    "#c9a84c",
+  ivory:   "#f0ede6",
+  white:   "#ffffff",
+  border:  "#e0dbd0",
+  text:    "#1a2744",
+  textMid: "#5a6478",
+  textLt:  "#9aa0b0",
+  profit:  "#2d7a5a",
+  loss:    "#c0392b",
+  rowAlt:  "#f8f6f1",
+  goldBg:  "rgba(201,168,76,0.09)",
 };
 
-// ─── 工具 ────────────────────────────────────────────────────────────────────
-function rr(
-  ctx: CanvasRenderingContext2D,
-  x: number, y: number, w: number, h: number,
-  r: number, fill: string
-) {
+// ─── helpers ─────────────────────────────────────────────────────────────────
+function f(ctx: CanvasRenderingContext2D, sz: number, w = "normal", fam = "Arial, sans-serif") {
+  ctx.font = `${w} ${sz}px ${fam}`;
+}
+function t(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, color: string, align: CanvasTextAlign = "left") {
+  ctx.save(); ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y); ctx.restore();
+}
+function rect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string, r = 0) {
   ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fill();
+  if (r > 0) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+  else ctx.fillRect(x, y, w, h);
 }
-
-function line(
-  ctx: CanvasRenderingContext2D,
-  x1: number, y1: number, x2: number, y2: number,
-  color: string, lw = 1
-) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.stroke();
+function hline(ctx: CanvasRenderingContext2D, x1: number, y: number, x2: number, color: string, lw = 0.5) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw;
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.restore();
+}
+function goldDivider(ctx: CanvasRenderingContext2D, x1: number, x2: number, y: number) {
+  const g = ctx.createLinearGradient(x1, y, x2, y);
+  g.addColorStop(0, "transparent"); g.addColorStop(0.15, C.gold);
+  g.addColorStop(0.85, C.gold); g.addColorStop(1, "transparent");
+  ctx.save(); ctx.strokeStyle = g; ctx.lineWidth = 0.75;
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.restore();
+}
+// 上升箭頭 ↗ (unicode 2197 or drawn)
+function arrowUp(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+  ctx.save(); ctx.fillStyle = color;
+  ctx.font = "bold 9px Arial";
+  ctx.textAlign = "left";
+  ctx.fillText("↗", x, y);
   ctx.restore();
-}
-
-function txt(
-  ctx: CanvasRenderingContext2D,
-  text: string, x: number, y: number,
-  color: string,
-  align: CanvasTextAlign = "left"
-) {
-  ctx.save();
-  ctx.fillStyle = color;
-  ctx.textAlign = align;
-  ctx.fillText(text, x, y);
-  ctx.restore();
-}
-
-function font(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  weight: string = "normal",
-  family: string = "Arial, 'Helvetica Neue', sans-serif"
-) {
-  ctx.font = `${weight} ${size}px ${family}`;
 }
 
 // ─── 主函數 ───────────────────────────────────────────────────────────────────
@@ -83,38 +68,38 @@ export function generateResultImage(
 
   const validYears = result.yearlyResults.filter(y => y.cashValueHKD !== null);
 
-  // ── 版面常數（邏輯像素，最終 canvas 為 2x）──
-  const W       = 420;
-  const PAD     = 18;
-  const INNER_W = W - PAD * 2;
-  const R       = 8;   // border-radius
+  // ── 版面尺寸 ──
+  const W     = 480;
+  const PAD   = 20;
+  const IW    = W - PAD * 2;   // inner width = 440
+  const R     = 10;
 
-  // 高度計算
-  const HEADER_H  = planName ? 76 : 52;
-  const SEC_GAP   = 12;
+  // 1. 頂部標題欄
+  const HDR_H = planName ? 80 : 56;
 
-  // 摘要卡
-  const SUM_TITLE_H = 44;
-  const SUM_ROW_H   = 36;
-  const SUM_ROWS    = 6;
-  const SUM_H       = SUM_TITLE_H + SUM_ROWS * SUM_ROW_H;
+  // 2. 摘要卡
+  const SUM_HDR_H  = 52;   // 深藍標題欄高度
+  const SUM_ROW_H  = 48;   // 每行數據高度
+  const SUM_ROWS   = 6;
+  const SUM_H      = SUM_HDR_H + SUM_ROWS * SUM_ROW_H;
 
-  // 表格
-  const TBL_TITLE_H  = 32;
-  const TBL_HEAD_H   = 24;
-  const TBL_ROW_H    = 28;
-  const TBL_H        = TBL_TITLE_H + TBL_HEAD_H + validYears.length * TBL_ROW_H;
+  // 3. 表格
+  const TBL_HDR_H  = 56;   // 深藍標題欄（含副標）
+  const TBL_COL_H  = 30;   // 欄位表頭行
+  const TBL_ROW_H  = 44;   // 每行資料高度
+  const TBL_H      = TBL_HDR_H + TBL_COL_H + validYears.length * TBL_ROW_H;
 
-  const FOOTER_H = 32;
+  // 4. 底部
+  const FOOTER_H = 40;
+  const GAP      = 16;
 
   const TOTAL_H =
-    PAD +
-    HEADER_H + SEC_GAP +
-    SUM_H    + SEC_GAP +
-    (validYears.length > 0 ? TBL_H + SEC_GAP : 0) +
+    PAD + HDR_H + GAP +
+    SUM_H + GAP +
+    (validYears.length > 0 ? TBL_H + GAP : 0) +
     FOOTER_H + PAD;
 
-  // ── Canvas（2x Retina）──
+  // ── Canvas 2x ──
   const canvas = document.createElement("canvas");
   canvas.width  = W * 2;
   canvas.height = TOTAL_H * 2;
@@ -122,229 +107,214 @@ export function generateResultImage(
   ctx.scale(2, 2);
 
   // 背景
-  ctx.fillStyle = C.ivory;
-  ctx.fillRect(0, 0, W, TOTAL_H);
+  rect(ctx, 0, 0, W, TOTAL_H, C.ivory);
 
   let y = PAD;
 
-  // ────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════
   // 1. 頂部標題欄
-  // ────────────────────────────────────────────────────────
-  rr(ctx, PAD, y, INNER_W, HEADER_H, R, C.navy);
+  // ══════════════════════════════════════════════
+  rect(ctx, PAD, y, IW, HDR_H, C.navy, R);
+
+  f(ctx, 9, "600");
+  t(ctx, "保費融資方案", PAD + 16, y + 18, C.gold);
 
   if (planName) {
-    font(ctx, 9, "600");
-    txt(ctx, "保費融資方案", PAD + 14, y + 16, C.gold);
-    font(ctx, 16, "bold", "Georgia, serif");
-    txt(ctx, planName, PAD + 14, y + 38, C.white);
-    font(ctx, 8, "normal");
-    txt(ctx, "Premium Finance Calculator", PAD + 14, y + 54, "rgba(255,255,255,0.45)");
+    f(ctx, 18, "bold", "Georgia, 'Times New Roman', serif");
+    t(ctx, planName, PAD + 16, y + 44, C.white);
+    if (HDR_H > 56) {
+      f(ctx, 8, "normal");
+      t(ctx, "Premium Finance Calculator", PAD + 16, y + 62, "rgba(255,255,255,0.35)");
+    }
   } else {
-    font(ctx, 15, "bold", "Georgia, serif");
-    txt(ctx, "保費融資方案", PAD + 14, y + 30, C.gold);
-    font(ctx, 8, "normal");
-    txt(ctx, "Premium Finance Calculator", PAD + 14, y + 44, "rgba(255,255,255,0.45)");
+    f(ctx, 16, "bold", "Georgia, 'Times New Roman', serif");
+    t(ctx, "保費融資方案", PAD + 16, y + 38, C.gold);
   }
 
-  y += HEADER_H + SEC_GAP;
+  y += HDR_H + GAP;
 
-  // ────────────────────────────────────────────────────────
-  // 2. 融資摘要卡
-  // ────────────────────────────────────────────────────────
-  rr(ctx, PAD, y, INNER_W, SUM_H, R, C.white);
+  // ══════════════════════════════════════════════
+  // 2. 融資方案摘要卡
+  // ══════════════════════════════════════════════
+  rect(ctx, PAD, y, IW, SUM_H, C.white, R);
 
-  // 標題
-  font(ctx, 10, "bold", "Georgia, serif");
-  txt(ctx, "融資方案摘要", PAD + 14, y + 17, C.navy);
-  font(ctx, 8, "normal");
-  txt(ctx, "所有金額以港幣（HKD）顯示", PAD + 14, y + 30, C.textLight);
+  // 深藍標題欄（圓角只在上方）
+  ctx.fillStyle = C.navy;
+  ctx.beginPath();
+  ctx.roundRect(PAD, y, IW, SUM_HDR_H, [R, R, 0, 0]);
+  ctx.fill();
 
-  // 金色分隔線
-  {
-    const gx1 = PAD + 14, gx2 = PAD + INNER_W - 14, gy = y + 36;
-    const g = ctx.createLinearGradient(gx1, gy, gx2, gy);
-    g.addColorStop(0, "transparent");
-    g.addColorStop(0.2, C.gold);
-    g.addColorStop(0.8, C.gold);
-    g.addColorStop(1, "transparent");
-    ctx.save();
-    ctx.strokeStyle = g;
-    ctx.lineWidth = 0.75;
-    ctx.beginPath();
-    ctx.moveTo(gx1, gy);
-    ctx.lineTo(gx2, gy);
-    ctx.stroke();
-    ctx.restore();
-  }
+  f(ctx, 12, "bold", "Georgia, 'Times New Roman', serif");
+  t(ctx, "融資方案摘要", PAD + 16, y + 22, C.gold);
+  f(ctx, 8.5, "normal");
+  t(ctx, "所有金額以港幣（HKD）顯示", PAD + 16, y + 38, "rgba(255,255,255,0.5)");
 
   const sumItems = [
-    { label: "實際保費（折後）", value: formatHKD(result.actualPremiumHKD),   hl: "none"  },
-    { label: "銀行貸款額",       value: formatHKD(result.loanAmountHKD),       hl: "gold"  },
-    { label: "首期金額",         value: formatHKD(result.downPaymentHKD),      hl: "navy"  },
-    { label: "年利率",           value: formatPct(result.annualRatePct),        hl: "none"  },
-    { label: "每月利息",         value: formatHKD(result.monthlyInterestHKD),  hl: "none"  },
-    { label: "每年利息",         value: formatHKD(result.annualInterestHKD),   hl: "none"  },
+    { label: "實際保費（折後）", value: formatHKD(result.actualPremiumHKD), hl: "none" },
+    { label: "銀行貸款額",       value: formatHKD(result.loanAmountHKD),    hl: "gold" },
+    { label: "首期金額",         value: formatHKD(result.downPaymentHKD),   hl: "navy" },
+    { label: "年利率",           value: formatPct(result.annualRatePct),     hl: "none" },
+    { label: "每月利息",         value: formatHKD(result.monthlyInterestHKD), hl: "none" },
+    { label: "每年利息",         value: formatHKD(result.annualInterestHKD),  hl: "none" },
   ];
 
-  let ry = y + SUM_TITLE_H;
-  const rx = PAD, rw = INNER_W;
-
+  let ry = y + SUM_HDR_H;
   sumItems.forEach((item, i) => {
     const isLast = i === sumItems.length - 1;
+    const rowY   = ry;
 
     // 行背景
     if (item.hl === "navy") {
       ctx.fillStyle = C.navy;
-      if (isLast) {
-        ctx.beginPath();
-        ctx.roundRect(rx, ry, rw, SUM_ROW_H, [0, 0, R, R]);
-        ctx.fill();
-      } else {
-        ctx.fillRect(rx, ry, rw, SUM_ROW_H);
-      }
+      if (isLast) { ctx.beginPath(); ctx.roundRect(PAD, rowY, IW, SUM_ROW_H, [0,0,R,R]); ctx.fill(); }
+      else ctx.fillRect(PAD, rowY, IW, SUM_ROW_H);
     } else if (item.hl === "gold") {
-      ctx.fillStyle = C.goldBg;
-      ctx.fillRect(rx, ry, rw, SUM_ROW_H);
+      rect(ctx, PAD, rowY, IW, SUM_ROW_H, C.goldBg);
     }
 
+    const mid = rowY + SUM_ROW_H * 0.62;
+
     // 標籤
-    const labelColor = item.hl === "navy" ? C.gold : item.hl === "gold" ? C.navy : C.textMid;
-    const labelW     = item.hl === "navy" ? "600" : "normal";
-    font(ctx, 9.5, labelW);
-    txt(ctx, item.label, rx + 14, ry + SUM_ROW_H * 0.64, labelColor);
+    const lblColor = item.hl === "navy" ? C.gold : item.hl === "gold" ? C.navy : C.textMid;
+    const lblW     = item.hl !== "none" ? "600" : "normal";
+    f(ctx, 10.5, lblW);
+    t(ctx, item.label, PAD + 16, mid, lblColor);
 
     // 數值
-    const valueColor = item.hl === "navy" ? C.white : C.navy;
-    const valueSize  = item.hl === "navy" ? 11 : 10;
-    font(ctx, valueSize, "bold");
-    txt(ctx, item.value, rx + rw - 14, ry + SUM_ROW_H * 0.64, valueColor, "right");
+    const valColor = item.hl === "navy" ? C.white : C.navy;
+    const valSz    = item.hl === "navy" ? 14 : 12;
+    f(ctx, valSz, "bold");
+    t(ctx, item.value, PAD + IW - 16, mid, valColor, "right");
 
     // 分隔線
     if (!isLast && item.hl !== "navy") {
-      line(ctx, rx + 14, ry + SUM_ROW_H, rx + rw - 14, ry + SUM_ROW_H, C.border, 0.5);
+      goldDivider(ctx, PAD + 16, PAD + IW - 16, rowY + SUM_ROW_H);
     }
 
     ry += SUM_ROW_H;
   });
 
-  y += SUM_H + SEC_GAP;
+  y += SUM_H + GAP;
 
-  // ────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════
   // 3. 各年退保表格
-  // ────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════
   if (validYears.length > 0) {
-    rr(ctx, PAD, y, INNER_W, TBL_H, R, C.white);
+    rect(ctx, PAD, y, IW, TBL_H, C.white, R);
 
-    // 表格標題欄（深藍）
+    // 深藍標題欄
     ctx.fillStyle = C.navy;
     ctx.beginPath();
-    ctx.roundRect(PAD, y, INNER_W, TBL_TITLE_H, [R, R, 0, 0]);
+    ctx.roundRect(PAD, y, IW, TBL_HDR_H, [R, R, 0, 0]);
     ctx.fill();
 
-    font(ctx, 10, "bold", "Georgia, serif");
-    txt(ctx, "各年退保分析", PAD + 14, y + TBL_TITLE_H * 0.68, C.gold);
+    f(ctx, 12, "bold", "Georgia, 'Times New Roman', serif");
+    t(ctx, "各年退保分析", PAD + 16, y + 22, C.gold);
+    f(ctx, 7.5, "normal");
+    t(ctx, "退保淨值 = 現金價值 − 貸款額 − 已付利息   |   IRR 及簡單利率以首期金額為基準",
+      PAD + 16, y + 38, "rgba(255,255,255,0.45)");
 
-    // 表頭行
-    const headY = y + TBL_TITLE_H;
-    ctx.fillStyle = "rgba(255,255,255,0.07)";
-    ctx.fillRect(PAD, headY, INNER_W, TBL_HEAD_H);
+    // 欄位表頭行（淺色背景）
+    const colY = y + TBL_HDR_H;
+    rect(ctx, PAD, colY, IW, TBL_COL_H, "#f0ede6");
+    hline(ctx, PAD, colY + TBL_COL_H, PAD + IW, C.border, 0.75);
 
-    // 欄位定義
+    // 欄位 X 座標（右對齊的用右邊界）
     const COL = {
-      year:   { x: PAD + 10,          align: "left"  as CanvasTextAlign },
-      cv:     { x: PAD + 96,          align: "right" as CanvasTextAlign },
-      int:    { x: PAD + 172,         align: "right" as CanvasTextAlign },
-      net:    { x: PAD + 252,         align: "right" as CanvasTextAlign },
-      irr:    { x: PAD + 314,         align: "right" as CanvasTextAlign },
-      sir:    { x: PAD + INNER_W - 6, align: "right" as CanvasTextAlign },
+      year: { x: PAD + 14,       a: "left"  as CanvasTextAlign },
+      cv:   { x: PAD + 148,      a: "right" as CanvasTextAlign },
+      int:  { x: PAD + 228,      a: "right" as CanvasTextAlign },
+      net:  { x: PAD + 318,      a: "right" as CanvasTextAlign },
+      irr:  { x: PAD + 374,      a: "right" as CanvasTextAlign },
+      sir:  { x: PAD + IW - 8,   a: "right" as CanvasTextAlign },
     };
 
-    const heads = [
-      { label: "年份",   ...COL.year },
-      { label: "現金價值", ...COL.cv },
-      { label: "已付利息", ...COL.int },
-      { label: "退保淨值", ...COL.net },
-      { label: "IRR",    ...COL.irr },
-      { label: "簡單利率", ...COL.sir },
-    ];
-
-    font(ctx, 7.5, "600");
-    heads.forEach(h => {
-      txt(ctx, h.label, h.x, headY + TBL_HEAD_H * 0.7, "rgba(255,255,255,0.65)", h.align);
-    });
+    f(ctx, 8, "600");
+    const colMid = colY + TBL_COL_H * 0.68;
+    t(ctx, "年份",   COL.year.x, colMid, C.textMid, "left");
+    t(ctx, "現金價值", COL.cv.x,  colMid, C.textMid, "right");
+    t(ctx, "已付利息", COL.int.x, colMid, C.textMid, "right");
+    t(ctx, "退保淨值", COL.net.x, colMid, C.textMid, "right");
+    t(ctx, "IRR",    COL.irr.x,  colMid, C.textMid, "right");
+    t(ctx, "簡單利率", COL.sir.x, colMid, C.textMid, "right");
 
     // 資料行
     validYears.forEach((yr, idx) => {
-      const trY = headY + TBL_HEAD_H + idx * TBL_ROW_H;
+      const trY    = colY + TBL_COL_H + idx * TBL_ROW_H;
       const isLast = idx === validYears.length - 1;
+      const bgCol  = idx % 2 === 0 ? C.white : C.rowAlt;
 
-      // 行背景
-      ctx.fillStyle = idx % 2 === 0 ? C.white : C.rowAlt;
-      if (isLast) {
-        ctx.beginPath();
-        ctx.roundRect(PAD, trY, INNER_W, TBL_ROW_H, [0, 0, R, R]);
-        ctx.fill();
-      } else {
-        ctx.fillRect(PAD, trY, INNER_W, TBL_ROW_H);
-      }
+      ctx.fillStyle = bgCol;
+      if (isLast) { ctx.beginPath(); ctx.roundRect(PAD, trY, IW, TBL_ROW_H, [0,0,R,R]); ctx.fill(); }
+      else ctx.fillRect(PAD, trY, IW, TBL_ROW_H);
 
-      const ty = trY + TBL_ROW_H * 0.65;
+      const ty = trY + TBL_ROW_H * 0.62;
 
       // 年份
-      font(ctx, 8.5, "600");
-      txt(ctx, `第${yr.year}年`, COL.year.x, ty, C.navy, "left");
+      f(ctx, 10, "bold");
+      t(ctx, `第 ${yr.year} 年`, COL.year.x, ty, C.navy, "left");
 
       // 現金價值
-      font(ctx, 8, "normal");
-      txt(ctx, yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—", COL.cv.x, ty, C.textMid, "right");
+      f(ctx, 9.5, "normal");
+      t(ctx, yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—", COL.cv.x, ty, C.textMid, "right");
 
       // 已付利息
-      txt(ctx, formatHKD(yr.totalInterestPaidHKD), COL.int.x, ty, C.textLight, "right");
+      t(ctx, formatHKD(yr.totalInterestPaidHKD), COL.int.x, ty, C.textLt, "right");
 
-      // 退保淨值
+      // 退保淨值（帶箭頭）
       if (yr.netSurrenderValueHKD != null) {
-        font(ctx, 8, "bold");
-        txt(ctx, formatHKD(yr.netSurrenderValueHKD), COL.net.x, ty, yr.isProfit ? C.profit : C.loss, "right");
+        const netColor = yr.isProfit ? C.profit : C.loss;
+        f(ctx, 9.5, "bold");
+        const netStr = formatHKD(yr.netSurrenderValueHKD);
+        // 先量文字寬度，再畫箭頭
+        const netW = ctx.measureText(netStr).width;
+        const netX = COL.net.x;
+        t(ctx, netStr, netX, ty, netColor, "right");
+        if (yr.isProfit) {
+          // 箭頭在文字左邊
+          f(ctx, 9, "bold");
+          t(ctx, "↗", netX - netW - 10, ty, netColor, "left");
+        }
       } else {
-        font(ctx, 8, "normal");
-        txt(ctx, "—", COL.net.x, ty, C.textLight, "right");
+        f(ctx, 9.5, "normal");
+        t(ctx, "—", COL.net.x, ty, C.textLt, "right");
       }
 
       // IRR
       if (yr.irr != null) {
-        font(ctx, 8, "bold");
-        txt(ctx, formatPct(yr.irr, 2), COL.irr.x, ty, yr.irr >= 0 ? C.profit : C.loss, "right");
+        f(ctx, 9.5, "bold");
+        t(ctx, formatPct(yr.irr, 2), COL.irr.x, ty, yr.irr >= 0 ? C.profit : C.loss, "right");
       } else {
-        font(ctx, 8, "normal");
-        txt(ctx, "—", COL.irr.x, ty, C.textLight, "right");
+        f(ctx, 9.5, "normal");
+        t(ctx, "—", COL.irr.x, ty, C.textLt, "right");
       }
 
       // 簡單利率
       if (yr.simpleInterestRate != null) {
-        font(ctx, 8, "bold");
-        txt(ctx, formatPct(yr.simpleInterestRate, 2), COL.sir.x, ty, yr.simpleInterestRate >= 0 ? C.profit : C.loss, "right");
+        f(ctx, 9.5, "bold");
+        t(ctx, formatPct(yr.simpleInterestRate, 2), COL.sir.x, ty, yr.simpleInterestRate >= 0 ? C.profit : C.loss, "right");
       } else {
-        font(ctx, 8, "normal");
-        txt(ctx, "—", COL.sir.x, ty, C.textLight, "right");
+        f(ctx, 9.5, "normal");
+        t(ctx, "—", COL.sir.x, ty, C.textLt, "right");
       }
 
       // 行分隔線
       if (!isLast) {
-        line(ctx, PAD + 8, trY + TBL_ROW_H, PAD + INNER_W - 8, trY + TBL_ROW_H, C.border, 0.4);
+        hline(ctx, PAD + 12, trY + TBL_ROW_H, PAD + IW - 12, C.border, 0.4);
       }
     });
 
-    y += TBL_H + SEC_GAP;
+    y += TBL_H + GAP;
   }
 
-  // ────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════
   // 4. 免責聲明
-  // ────────────────────────────────────────────────────────
-  font(ctx, 7, "normal");
-  ctx.fillStyle = C.textLight;
+  // ══════════════════════════════════════════════
+  f(ctx, 7.5, "normal");
+  ctx.fillStyle = C.textLt;
   ctx.textAlign = "center";
   const disc = `以上計算結果僅供參考，美元兌港元匯率以 7.8 計算。實際利率及貸款條款以銀行最終批核為準。${hiborDate ? `  HIBOR 數據日期：${hiborDate}` : ""}`;
-  ctx.fillText(disc, W / 2, y + 14);
+  ctx.fillText(disc, W / 2, y + 18);
 
   return canvas;
 }
@@ -356,7 +326,7 @@ export async function saveOrShareImage(
 ): Promise<void> {
   const safeName = (fileName || "保費融資方案").replace(/[/\\:*?"<>|]/g, "_");
 
-  // iOS / Android：用 Web Share API 直接分享，可儲存到相簿
+  // iOS / Android：Web Share API 直接分享到相簿
   if (navigator.share && navigator.canShare) {
     try {
       const blob = await new Promise<Blob>((resolve, reject) =>
@@ -364,20 +334,15 @@ export async function saveOrShareImage(
       );
       const file = new File([blob], `${safeName}.png`, { type: "image/png" });
       if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: safeName,
-        });
+        await navigator.share({ files: [file], title: safeName });
         return;
       }
     } catch (err) {
-      // 用戶取消分享不算錯誤
       if (err instanceof Error && err.name === "AbortError") return;
-      // 其他錯誤 fall through 到下載
     }
   }
 
-  // 桌面 / 不支援 Share API：直接下載
+  // 桌面：直接下載
   const dataUrl = canvas.toDataURL("image/png");
   const link = document.createElement("a");
   link.download = `${safeName}.png`;
