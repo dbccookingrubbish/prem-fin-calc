@@ -407,24 +407,16 @@ function YearlyResultsTable({
                     <td className="px-2 py-2.5 text-right fin-number font-semibold">
                       {yr.netSurrenderValueHKD != null ? (
                         <span
-                          className={`flex items-center justify-end gap-1 ${
+                          className={`${
                             yr.isProfit
                               ? "text-[oklch(0.52_0.14_160)]"
                               : "text-[oklch(0.55_0.20_25)]"
                           }`}
                         >
-                          {yr.isProfit ? (
-                            <TrendingUp className="w-3.5 h-3.5" />
-                          ) : (
-                            <TrendingDown className="w-3.5 h-3.5" />
-                          )}
                           {formatHKD(yr.netSurrenderValueHKD)}
                         </span>
                       ) : (
-                        <span className="text-[oklch(0.60_0.03_255)] flex items-center justify-end gap-1">
-                          <Minus className="w-3.5 h-3.5" />
-                          N/A
-                        </span>
+                        <span className="text-[oklch(0.60_0.03_255)]">—</span>
                       )}
                     </td>
                     <td className="px-2 py-2.5 text-right fin-number font-semibold">
