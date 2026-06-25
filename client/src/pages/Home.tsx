@@ -414,14 +414,8 @@ function YearlyResultsTable({
                       )}
                     </td>
                     <td className="px-2 py-2.5 text-right fin-number font-semibold">
-                      {yr.irr != null ? (
-                        <span
-                          className={`${
-                            yr.irr >= 0
-                              ? "text-[oklch(0.52_0.14_160)]"
-                              : "text-[oklch(0.55_0.20_25)]"
-                          }`}
-                        >
+                      {yr.irr != null && yr.irr >= 0 ? (
+                        <span className="text-[oklch(0.52_0.14_160)]">
                           {formatPct(yr.irr, 2)}
                         </span>
                       ) : (

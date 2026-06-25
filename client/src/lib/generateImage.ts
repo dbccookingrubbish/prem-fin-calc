@@ -270,10 +270,10 @@ export function generateResultImage(
         t(ctx, "—", COL.net.x, ty, C.textLt, "right");
       }
 
-      // IRR
-      if (yr.irr != null) {
+      // IRR（負數不顯示）
+      if (yr.irr != null && yr.irr >= 0) {
         f(ctx, 9.5, "bold");
-        t(ctx, formatPct(yr.irr, 2), COL.irr.x, ty, yr.irr >= 0 ? C.profit : C.loss, "right");
+        t(ctx, formatPct(yr.irr, 2), COL.irr.x, ty, C.profit, "right");
       } else {
         f(ctx, 9.5, "normal");
         t(ctx, "—", COL.irr.x, ty, C.textLt, "right");
