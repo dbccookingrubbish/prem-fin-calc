@@ -261,11 +261,10 @@ export function generateResultImage(
       // 已付利息
       t(ctx, formatHKD(yr.totalInterestPaidHKD), COL.int.x, ty, C.textLt, "right");
 
-      // 退保淨值（無箭頭）
-      if (yr.netSurrenderValueHKD != null) {
-        const netColor = yr.isProfit ? C.profit : C.loss;
+      // 退保淨值（負數不顯示）
+      if (yr.netSurrenderValueHKD != null && yr.isProfit) {
         f(ctx, 9.5, "bold");
-        t(ctx, formatHKD(yr.netSurrenderValueHKD), COL.net.x, ty, netColor, "right");
+        t(ctx, formatHKD(yr.netSurrenderValueHKD), COL.net.x, ty, C.profit, "right");
       } else {
         f(ctx, 9.5, "normal");
         t(ctx, "—", COL.net.x, ty, C.textLt, "right");

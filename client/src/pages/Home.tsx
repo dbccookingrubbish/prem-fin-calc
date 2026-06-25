@@ -405,14 +405,8 @@ function YearlyResultsTable({
                       {formatHKD(yr.totalInterestPaidHKD)}
                     </td>
                     <td className="px-2 py-2.5 text-right fin-number font-semibold">
-                      {yr.netSurrenderValueHKD != null ? (
-                        <span
-                          className={`${
-                            yr.isProfit
-                              ? "text-[oklch(0.52_0.14_160)]"
-                              : "text-[oklch(0.55_0.20_25)]"
-                          }`}
-                        >
+                      {yr.netSurrenderValueHKD != null && yr.isProfit ? (
+                        <span className="text-[oklch(0.52_0.14_160)]">
                           {formatHKD(yr.netSurrenderValueHKD)}
                         </span>
                       ) : (
