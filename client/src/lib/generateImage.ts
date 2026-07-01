@@ -69,9 +69,9 @@ export function generateResultImage(
   const validYears = result.yearlyResults.filter(y => y.cashValueHKD !== null);
 
   // ── 版面尺寸 ──
-  const W     = 480;
+  const W     = 560;
   const PAD   = 20;
-  const IW    = W - PAD * 2;   // inner width = 440
+  const IW    = W - PAD * 2;   // inner width = 520
   const R     = 10;
 
   // 1. 頂部標題欄
@@ -220,15 +220,16 @@ export function generateResultImage(
     hline(ctx, PAD, colY + TBL_COL_H, PAD + IW, C.border, 0.75);
 
     // 欄位 X 座標（右對齊的用右邊界）
-    // 8欄：年份、現金價值、退保價值、已付利息、退保淨值、利潤、IRR、簡單利率
+    // 8欄均分：年份(50) + 7欄各 ~67px = 520px
+    // 欄右邊界 x 座標
     const COL = {
       year: { x: PAD + 10,       a: "left"  as CanvasTextAlign },
-      cv:   { x: PAD + 96,       a: "right" as CanvasTextAlign },
-      sv:   { x: PAD + 168,      a: "right" as CanvasTextAlign },
-      int:  { x: PAD + 234,      a: "right" as CanvasTextAlign },
-      net:  { x: PAD + 304,      a: "right" as CanvasTextAlign },
-      pft:  { x: PAD + 362,      a: "right" as CanvasTextAlign },
-      irr:  { x: PAD + 404,      a: "right" as CanvasTextAlign },
+      cv:   { x: PAD + 116,      a: "right" as CanvasTextAlign },
+      sv:   { x: PAD + 182,      a: "right" as CanvasTextAlign },
+      int:  { x: PAD + 248,      a: "right" as CanvasTextAlign },
+      net:  { x: PAD + 318,      a: "right" as CanvasTextAlign },
+      pft:  { x: PAD + 384,      a: "right" as CanvasTextAlign },
+      irr:  { x: PAD + 448,      a: "right" as CanvasTextAlign },
       sir:  { x: PAD + IW - 4,   a: "right" as CanvasTextAlign },
     };
 
@@ -247,7 +248,8 @@ export function generateResultImage(
     validYears.forEach((yr, idx) => {
       const trY    = colY + TBL_COL_H + idx * TBL_ROW_H;
       const isLast = idx === validYears.length - 1;
-      const bgCol  = idx % 2 === 0 ? C.white : C.rowAlt;
+      // 最後一年金色 highlight
+      const bgCol  = isLast ? "rgba(201,168,76,0.18)" : (idx % 2 === 0 ? C.white : C.rowAlt);
 
       ctx.fillStyle = bgCol;
       if (isLast) { ctx.beginPath(); ctx.roundRect(PAD, trY, IW, TBL_ROW_H, [0,0,R,R]); ctx.fill(); }
@@ -255,9 +257,9 @@ export function generateResultImage(
 
       const ty = trY + TBL_ROW_H * 0.62;
 
-      // 年份
-      f(ctx, 10, "bold");
-      t(ctx, `第 ${yr.year} 年`, COL.year.x, ty, C.navy, "left");
+      // 年份（縮細）
+      f(ctx, 7.5, "bold");
+      t(ctx, `第${yr.year}年`, COL.year.x, ty, C.navy, "left");
 
       // 現金價值
       f(ctx, 8.5, "normal");

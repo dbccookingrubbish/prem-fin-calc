@@ -11,11 +11,12 @@ import {
   RefreshCw,
   ChevronDown,
   Info,
-  TrendingUp,
-  TrendingDown,
-  Minus,
   Copy,
   Check,
+  RotateCcw,
+  Save,
+  FolderOpen,
+  Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,9 +24,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { toast } from "sonner";
 import { useHibor } from "@/hooks/useHibor";
 import { generateResultImage, saveOrShareImage } from "@/lib/generateImage";
+import { useSavedPlans, type PlanData } from "@/hooks/useSavedPlans";
+import SensitivityAnalysis from "@/components/SensitivityAnalysis";
 import {
   calculate,
   formatHKD,
@@ -356,107 +360,59 @@ function YearlyResultsTable({
             退保淨值 = 現金價值 − 貸款額 − 已付利息　|　IRR 及簡單利率以首期金額為基準
           </p>
         </div>
-        <div className="overflow-x-auto -mx-0">
-          <table className="w-full text-xs">
+        <div>
+          <table className="w-full" style={{ fontSize: '9px' }}>
             <thead>
               <tr className="bg-[oklch(0.93_0.01_80)] border-b border-[oklch(0.88_0.01_80)]">
-                <th className="text-left px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
-                  年份
-                </th>
-                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
-                  現金價值
-                </th>
-                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
-                  退保價值
-                </th>
-                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
-                  已付利息
-                </th>
-                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
-                  退保淨值
-                </th>
-                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
-                  利潤
-                </th>
-                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
-                  IRR
-                </th>
-                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
-                  簡單利率
-                </th>
+                {["年份","現金價值","退保價值","已付利息","退保淨值","利潤","IRR","簡單利率"].map((h, i) => (
+                  <th key={h} className={`py-2 px-1 text-[oklch(0.30_0.05_255)] font-semibold uppercase tracking-wide ${i===0?'text-left':'text-right'}`} style={{fontSize:'9px'}}>
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {validYears.map((yr, idx) => (
+              {validYears.map((yr, idx) => {
+                const isLast = idx === validYears.length - 1;
+                return (
                   <motion.tr
                     key={yr.year}
                     initial={{ opacity: 0, x: -8 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{
-                      duration: 0.2,
-                      delay: idx * 0.04,
-                      ease: [0.23, 1, 0.32, 1],
-                    }}
+                    transition={{ duration: 0.2, delay: idx * 0.04, ease: [0.23, 1, 0.32, 1] }}
                     className={`border-b border-[oklch(0.92_0.004_80)] ${
-                      idx % 2 === 0 ? "bg-white" : "bg-[oklch(0.985_0.003_80)]"
+                      isLast
+                        ? "bg-[oklch(0.92_0.06_85)]"
+                        : idx % 2 === 0 ? "bg-white" : "bg-[oklch(0.985_0.003_80)]"
                     }`}
                   >
-                    <td className="px-2 py-2.5 font-medium text-[oklch(0.22_0.07_255)] whitespace-nowrap">
-                      第 {yr.year} 年
+                    <td className="px-1 py-2 font-semibold text-[oklch(0.22_0.07_255)] whitespace-nowrap">第{yr.year}年</td>
+                    <td className="px-1 py-2 text-right fin-number text-[oklch(0.30_0.05_255)]">{yr.cashValueHKD!=null?formatHKD(yr.cashValueHKD):"—"}</td>
+                    <td className="px-1 py-2 text-right fin-number text-[oklch(0.30_0.05_255)]">{yr.surrenderValueHKD!=null?formatHKD(yr.surrenderValueHKD):"—"}</td>
+                    <td className="px-1 py-2 text-right fin-number text-[oklch(0.50_0.03_255)]">{formatHKD(yr.totalInterestPaidHKD)}</td>
+                    <td className="px-1 py-2 text-right fin-number font-semibold">
+                      {yr.netSurrenderValueHKD!=null&&yr.isProfit
+                        ?<span className="text-[oklch(0.52_0.14_160)]">{formatHKD(yr.netSurrenderValueHKD)}</span>
+                        :<span className="text-[oklch(0.60_0.03_255)]">—</span>}
                     </td>
-                    <td className="px-2 py-2.5 text-right fin-number text-[oklch(0.30_0.05_255)]">
-                      {yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—"}
+                    <td className="px-1 py-2 text-right fin-number font-semibold">
+                      {yr.profitHKD!=null
+                        ?<span className="text-[oklch(0.52_0.14_160)]">{formatHKD(yr.profitHKD)}</span>
+                        :<span className="text-[oklch(0.60_0.03_255)]">—</span>}
                     </td>
-                    <td className="px-2 py-2.5 text-right fin-number text-[oklch(0.30_0.05_255)]">
-                      {yr.surrenderValueHKD != null ? formatHKD(yr.surrenderValueHKD) : "—"}
+                    <td className="px-1 py-2 text-right fin-number font-semibold">
+                      {yr.irr!=null&&yr.irr>=0
+                        ?<span className="text-[oklch(0.52_0.14_160)]">{formatPct(yr.irr,2)}</span>
+                        :<span className="text-[oklch(0.60_0.03_255)]">—</span>}
                     </td>
-                    <td className="px-2 py-2.5 text-right fin-number text-[oklch(0.50_0.03_255)]">
-                      {formatHKD(yr.totalInterestPaidHKD)}
-                    </td>
-                    <td className="px-2 py-2.5 text-right fin-number font-semibold">
-                      {yr.netSurrenderValueHKD != null && yr.isProfit ? (
-                        <span className="text-[oklch(0.52_0.14_160)]">
-                          {formatHKD(yr.netSurrenderValueHKD)}
-                        </span>
-                      ) : (
-                        <span className="text-[oklch(0.60_0.03_255)]">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2.5 text-right fin-number font-semibold">
-                      {yr.profitHKD != null ? (
-                        <span className="text-[oklch(0.52_0.14_160)]">
-                          {formatHKD(yr.profitHKD)}
-                        </span>
-                      ) : (
-                        <span className="text-[oklch(0.60_0.03_255)]">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2.5 text-right fin-number font-semibold">
-                      {yr.irr != null && yr.irr >= 0 ? (
-                        <span className="text-[oklch(0.52_0.14_160)]">
-                          {formatPct(yr.irr, 2)}
-                        </span>
-                      ) : (
-                        <span className="text-[oklch(0.60_0.03_255)]">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2.5 text-right fin-number font-semibold">
-                      {yr.simpleInterestRate != null ? (
-                        <span
-                          className={`${
-                            yr.simpleInterestRate >= 0
-                              ? "text-[oklch(0.52_0.14_160)]"
-                              : "text-[oklch(0.55_0.20_25)]"
-                          }`}
-                        >
-                          {formatPct(yr.simpleInterestRate, 2)}
-                        </span>
-                      ) : (
-                        <span className="text-[oklch(0.60_0.03_255)]">—</span>
-                      )}
+                    <td className="px-1 py-2 text-right fin-number font-semibold">
+                      {yr.simpleInterestRate!=null
+                        ?<span className="text-[oklch(0.52_0.14_160)]">{formatPct(yr.simpleInterestRate,2)}</span>
+                        :<span className="text-[oklch(0.60_0.03_255)]">—</span>}
                     </td>
                   </motion.tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -583,6 +539,8 @@ function HiborStatusBar() {
 export default function Home() {
   const { rates } = useHibor();
   const hiborDate = rates?.date;
+  const { plans, savePlan, updatePlan, deletePlan } = useSavedPlans();
+  const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
 
   // ── Form state ──
   const [planName, setPlanName] = useState("");
@@ -597,6 +555,48 @@ export default function Home() {
   const [rateSpread, setRateSpread] = useState("");
   const [cashValues, setCashValues] = useState<string[]>(Array(10).fill(""));
   const [cashValueCurrency, setCashValueCurrency] = useState<Currency>("USD");
+
+  // ── Reset ──
+  const resetForm = useCallback(() => {
+    setPlanName("");
+    setPolicyAmount("");
+    setPolicyCurrency("USD");
+    setSurrenderValue("");
+    setSurrenderCurrency("USD");
+    setLoanToValue("");
+    setPremiumDiscount("");
+    setRateType("small_p");
+    setRateDirection("minus");
+    setRateSpread("");
+    setCashValues(Array(10).fill(""));
+    setCashValueCurrency("USD");
+    setCurrentPlanId(null);
+  }, []);
+
+  // ── Load plan ──
+  const loadPlan = useCallback((plan: import("@/hooks/useSavedPlans").SavedPlan) => {
+    const d = plan.data;
+    setPlanName(d.planName);
+    setPolicyAmount(d.policyAmount);
+    setPolicyCurrency(d.policyCurrency as Currency);
+    setSurrenderValue(d.surrenderValue);
+    setSurrenderCurrency(d.surrenderCurrency as Currency);
+    setLoanToValue(d.loanToValue);
+    setPremiumDiscount(d.premiumDiscount);
+    setRateType(d.rateType as RateType);
+    setRateDirection(d.rateDirection as RateDirection);
+    setRateSpread(d.rateSpread);
+    setCashValues(d.cashValues.length === 10 ? d.cashValues : [...d.cashValues, ...Array(10 - d.cashValues.length).fill("")]);
+    setCashValueCurrency(d.cashValueCurrency as Currency);
+    setCurrentPlanId(plan.id);
+  }, []);
+
+  // ── Current plan data ──
+  const currentPlanData = useCallback((): PlanData => ({
+    planName, policyAmount, policyCurrency, surrenderValue, surrenderCurrency,
+    loanToValue, premiumDiscount, rateType, rateDirection, rateSpread, cashValues, cashValueCurrency,
+  }), [planName, policyAmount, policyCurrency, surrenderValue, surrenderCurrency,
+    loanToValue, premiumDiscount, rateType, rateDirection, rateSpread, cashValues, cashValueCurrency]);
 
   const updateCashValue = useCallback((idx: number, val: string) => {
     setCashValues((prev) => {
@@ -663,13 +663,100 @@ export default function Home() {
               Premium Finance Calculator
             </p>
           </div>
-          <div className="ml-auto">
-            <Badge
-              variant="outline"
-              className="border-[oklch(0.78_0.12_85)]/50 text-[oklch(0.78_0.12_85)] text-xs"
-            >
-              專業版
-            </Badge>
+          <div className="ml-auto flex items-center gap-2">
+            {/* 重設按鈕 */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="w-8 h-8 rounded-md flex items-center justify-center text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] hover:bg-[oklch(0.30_0.07_255)] transition-colors"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="text-xs">重設所有輸入</TooltipContent>
+            </Tooltip>
+
+            {/* 儲存方案 */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const data = currentPlanData();
+                    if (currentPlanId) {
+                      updatePlan(currentPlanId, data);
+                      toast.success("方案已更新！");
+                    } else {
+                      const saved = savePlan(data);
+                      setCurrentPlanId(saved.id);
+                      toast.success("方案已儲存！");
+                    }
+                  }}
+                  className="w-8 h-8 rounded-md flex items-center justify-center text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] hover:bg-[oklch(0.30_0.07_255)] transition-colors"
+                >
+                  <Save className="w-4 h-4" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="text-xs">{currentPlanId ? "更新方案" : "儲存方案"}</TooltipContent>
+            </Tooltip>
+
+            {/* 載入已儲存方案 */}
+            <Drawer>
+              <DrawerTrigger asChild>
+                <button
+                  type="button"
+                  className="w-8 h-8 rounded-md flex items-center justify-center text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] hover:bg-[oklch(0.30_0.07_255)] transition-colors relative"
+                >
+                  <FolderOpen className="w-4 h-4" />
+                  {plans.length > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-[oklch(0.78_0.12_85)] text-[oklch(0.15_0.05_255)] rounded-full text-[8px] font-bold flex items-center justify-center">
+                      {plans.length}
+                    </span>
+                  )}
+                </button>
+              </DrawerTrigger>
+              <DrawerContent className="max-h-[70vh]">
+                <DrawerHeader>
+                  <DrawerTitle style={{ fontFamily: "'Playfair Display', serif" }}>已儲存方案</DrawerTitle>
+                </DrawerHeader>
+                <div className="overflow-y-auto px-4 pb-6 space-y-2">
+                  {plans.length === 0 ? (
+                    <p className="text-sm text-[oklch(0.55_0.03_255)] text-center py-8">尚未儲存任何方案</p>
+                  ) : (
+                    plans.map((plan) => (
+                      <div
+                        key={plan.id}
+                        className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
+                          plan.id === currentPlanId
+                            ? "border-[oklch(0.78_0.12_85)] bg-[oklch(0.97_0.015_85)]"
+                            : "border-[oklch(0.88_0.01_80)] bg-white hover:border-[oklch(0.78_0.12_85)]/50"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          className="flex-1 text-left"
+                          onClick={() => { loadPlan(plan); toast.success(`已載入「${plan.name}」`); }}
+                        >
+                          <p className="font-semibold text-sm text-[oklch(0.22_0.07_255)]">{plan.name}</p>
+                          <p className="text-xs text-[oklch(0.55_0.03_255)] mt-0.5">
+                            {new Date(plan.savedAt).toLocaleString("zh-HK", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { deletePlan(plan.id); if (plan.id === currentPlanId) setCurrentPlanId(null); toast.success("已刪除方案"); }}
+                          className="w-7 h-7 rounded flex items-center justify-center text-[oklch(0.60_0.03_255)] hover:text-[oklch(0.55_0.20_25)] hover:bg-[oklch(0.97_0.005_25)] transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </DrawerContent>
+            </Drawer>
           </div>
         </div>
         <HiborStatusBar />
@@ -804,7 +891,7 @@ export default function Home() {
             <Card className="border-0 shadow-sm">
               <CardContent className="p-4">
                 <SectionHeader
-                  icon={<TrendingUp className="w-4 h-4" />}
+                  icon={<ChevronDown className="w-4 h-4" />}
                   title="還款利率設定"
                   subtitle="選擇基準利率及調整幅度"
                 />
@@ -1006,6 +1093,25 @@ export default function Home() {
                     </p>
                   </div>
                   <SaveImageButton result={result} planName={planName} hiborDate={hiborDate} />
+                  {result && (
+                    <SensitivityAnalysis
+                      baseInput={{
+                        policyAmount: parseFloat(policyAmount) || 0,
+                        policyCurrency,
+                        firstDaySurrenderValue: parseFloat(surrenderValue) || 0,
+                        surrenderCurrency,
+                        loanToValuePct: parseFloat(loanToValue) || 0,
+                        premiumDiscountPct: parseFloat(premiumDiscount) || 0,
+                        rateType,
+                        rateDirection,
+                        rateSpreadPct: parseFloat(rateSpread) || 0,
+                        hiborRate: rates?.oneMonth ?? undefined,
+                        cashValues: cashValues.map((v) => v.trim() === "" ? null : parseFloat(v) || null),
+                        cashValueCurrency,
+                      }}
+                      baseRatePct={result.annualRatePct}
+                    />
+                  )}
                   <div className="pb-4" />
                 </motion.div>
               )}
