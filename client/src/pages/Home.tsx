@@ -543,6 +543,9 @@ export default function Home() {
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
 
   // ── Form state ──
+  const [clientName, setClientName] = useState("");       // 客戶名（optional）
+  const [insurerName, setInsurerName] = useState("");     // 保險公司
+  const [bankName, setBankName] = useState("");           // 銀行
   const [planName, setPlanName] = useState("");
   const [policyAmount, setPolicyAmount] = useState("");
   const [policyCurrency, setPolicyCurrency] = useState<Currency>("USD");
@@ -558,6 +561,9 @@ export default function Home() {
 
   // ── Reset ──
   const resetForm = useCallback(() => {
+    setClientName("");
+    setInsurerName("");
+    setBankName("");
     setPlanName("");
     setPolicyAmount("");
     setPolicyCurrency("USD");
@@ -573,9 +579,41 @@ export default function Home() {
     setCurrentPlanId(null);
   }, []);
 
+  // ── Auto-generate plan name ──
+  // 格式：客戶名 保險公司 銀行 HK$XXX,XXX 利率表示
+  const autoGeneratePlanName = useCallback(() => {
+    const parts: string[] = [];
+    if (clientName.trim()) parts.push(clientName.trim());
+    if (insurerName.trim()) parts.push(insurerName.trim());
+    if (bankName.trim()) parts.push(bankName.trim());
+    // 保單金額（折後）
+    const amt = parseFloat(policyAmount);
+    const disc = parseFloat(premiumDiscount) || 0;
+    if (amt > 0) {
+      const actualAmt = amt * (1 - disc / 100);
+      const hkdAmt = policyCurrency === "USD" ? actualAmt * 7.8 : actualAmt;
+      parts.push(`HK$${Math.round(hkdAmt).toLocaleString("en-HK")}`);
+    }
+    // 利率表示
+    const rateLabels: Record<string, string> = { big_p: "大P", small_p: "細P", hibor: "H" };
+    const rateLabel = rateLabels[rateType] || rateType;
+    const spread = parseFloat(rateSpread);
+    if (spread > 0) {
+      const sign = rateDirection === "minus" ? "−" : "+";
+      parts.push(`${rateLabel}${sign}${spread}%`);
+    } else {
+      parts.push(rateLabel);
+    }
+    const generated = parts.join(" ");
+    if (generated.trim()) setPlanName(generated);
+  }, [clientName, insurerName, bankName, policyAmount, policyCurrency, premiumDiscount, rateType, rateDirection, rateSpread]);
+
   // ── Load plan ──
   const loadPlan = useCallback((plan: import("@/hooks/useSavedPlans").SavedPlan) => {
     const d = plan.data;
+    setClientName((d as any).clientName || "");
+    setInsurerName((d as any).insurerName || "");
+    setBankName((d as any).bankName || "");
     setPlanName(d.planName);
     setPolicyAmount(d.policyAmount);
     setPolicyCurrency(d.policyCurrency as Currency);
@@ -595,8 +633,12 @@ export default function Home() {
   const currentPlanData = useCallback((): PlanData => ({
     planName, policyAmount, policyCurrency, surrenderValue, surrenderCurrency,
     loanToValue, premiumDiscount, rateType, rateDirection, rateSpread, cashValues, cashValueCurrency,
+    ...({
+      clientName, insurerName, bankName,
+    } as any),
   }), [planName, policyAmount, policyCurrency, surrenderValue, surrenderCurrency,
-    loanToValue, premiumDiscount, rateType, rateDirection, rateSpread, cashValues, cashValueCurrency]);
+    loanToValue, premiumDiscount, rateType, rateDirection, rateSpread, cashValues, cashValueCurrency,
+    clientName, insurerName, bankName]);
 
   const updateCashValue = useCallback((idx: number, val: string) => {
     setCashValues((prev) => {
@@ -665,53 +707,42 @@ export default function Home() {
           </div>
           <div className="ml-auto flex items-center gap-2">
             {/* 重設按鈕 */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] hover:bg-[oklch(0.30_0.07_255)] transition-colors"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="text-xs">重設所有輸入</TooltipContent>
-            </Tooltip>
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] px-2 py-1 rounded transition-colors"
+            >
+              重設
+            </button>
 
             {/* 儲存方案 */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const data = currentPlanData();
-                    if (currentPlanId) {
-                      updatePlan(currentPlanId, data);
-                      toast.success("方案已更新！");
-                    } else {
-                      const saved = savePlan(data);
-                      setCurrentPlanId(saved.id);
-                      toast.success("方案已儲存！");
-                    }
-                  }}
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] hover:bg-[oklch(0.30_0.07_255)] transition-colors"
-                >
-                  <Save className="w-4 h-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="text-xs">{currentPlanId ? "更新方案" : "儲存方案"}</TooltipContent>
-            </Tooltip>
+            <button
+              type="button"
+              onClick={() => {
+                const data = currentPlanData();
+                if (currentPlanId) {
+                  updatePlan(currentPlanId, data);
+                  toast.success("方案已更新！");
+                } else {
+                  const saved = savePlan(data);
+                  setCurrentPlanId(saved.id);
+                  toast.success("方案已儲存！");
+                }
+              }}
+              className="text-xs text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] px-2 py-1 rounded transition-colors"
+            >
+              {currentPlanId ? "更新" : "儲存"}
+            </button>
 
             {/* 載入已儲存方案 */}
             <Drawer>
               <DrawerTrigger asChild>
                 <button
                   type="button"
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] hover:bg-[oklch(0.30_0.07_255)] transition-colors relative"
+                  className="text-xs text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] px-2 py-1 rounded transition-colors relative"
                 >
-                  <FolderOpen className="w-4 h-4" />
-                  {plans.length > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-[oklch(0.78_0.12_85)] text-[oklch(0.15_0.05_255)] rounded-full text-[8px] font-bold flex items-center justify-center">
+                  載入{plans.length > 0 && (
+                    <span className="ml-1 inline-flex items-center justify-center w-3.5 h-3.5 bg-[oklch(0.78_0.12_85)] text-[oklch(0.15_0.05_255)] rounded-full text-[8px] font-bold">
                       {plans.length}
                     </span>
                   )}
@@ -768,18 +799,59 @@ export default function Home() {
         <div className="lg:w-[460px] lg:overflow-y-auto lg:border-r lg:border-[oklch(0.88_0.01_80)] lg:shrink-0">
           <div className="p-4 space-y-5">
 
-            {/* Section 0: Plan Name */}
+            {/* Section 0: Plan Info */}
             <Card className="border-0 shadow-sm">
-              <CardContent className="p-4">
+              <CardContent className="p-4 space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[oklch(0.50_0.03_255)]">客戶名（可空）</Label>
+                    <Input
+                      type="text"
+                      value={clientName}
+                      onChange={(e) => setClientName(e.target.value)}
+                      placeholder="陳大文"
+                      className="h-9 text-sm bg-white border-[oklch(0.88_0.01_80)] focus:border-[oklch(0.78_0.12_85)]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[oklch(0.50_0.03_255)]">保險公司</Label>
+                    <Input
+                      type="text"
+                      value={insurerName}
+                      onChange={(e) => setInsurerName(e.target.value)}
+                      placeholder="中銀人壽"
+                      className="h-9 text-sm bg-white border-[oklch(0.88_0.01_80)] focus:border-[oklch(0.78_0.12_85)]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[oklch(0.50_0.03_255)]">銀行</Label>
+                    <Input
+                      type="text"
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      placeholder="中銀"
+                      className="h-9 text-sm bg-white border-[oklch(0.88_0.01_80)] focus:border-[oklch(0.78_0.12_85)]"
+                    />
+                  </div>
+                </div>
                 <div className="space-y-1.5">
-                  <Label className="text-sm font-semibold text-[oklch(0.22_0.07_255)]" style={{ fontFamily: "'Playfair Display', serif" }}>
-                    方案名稱
-                  </Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-semibold text-[oklch(0.22_0.07_255)]" style={{ fontFamily: "'Playfair Display', serif" }}>
+                      方案名稱
+                    </Label>
+                    <button
+                      type="button"
+                      onClick={autoGeneratePlanName}
+                      className="text-xs text-[oklch(0.78_0.12_85)] hover:text-[oklch(0.68_0.12_85)] px-2 py-0.5 rounded border border-[oklch(0.78_0.12_85)]/40 hover:border-[oklch(0.78_0.12_85)] transition-colors"
+                    >
+                      自動生成
+                    </button>
+                  </div>
                   <Input
                     type="text"
                     value={planName}
                     onChange={(e) => setPlanName(e.target.value)}
-                    placeholder="例：陳大文 傳統儲蓄保單融資方案"
+                    placeholder="例：陳大文 中銀人壽 中銀 HK$1,803,750 細P−2.3%"
                     className="h-11 bg-white border-[oklch(0.88_0.01_80)] focus:border-[oklch(0.78_0.12_85)] text-[oklch(0.18_0.05_255)]"
                   />
                 </div>
