@@ -62,12 +62,16 @@ export interface YearlyResult {
   year: number;
   /** 當年現金價值（HKD） */
   cashValueHKD: number | null;
+  /** 退保價值（HKD）= 現金價值 - 貸款額 */
+  surrenderValueHKD: number | null;
   /** 截至當年已付利息總額（HKD） */
   totalInterestPaidHKD: number;
   /** 退保淨值（HKD）= 現金價值 - 貸款額 - 已付利息 */
   netSurrenderValueHKD: number | null;
   /** 退保淨值是否為正（回本） */
   isProfit: boolean | null;
+  /** 利潤（HKD）= 退保淨值 - 首期金額（負數返回 null） */
+  profitHKD: number | null;
   /**
    * IRR（%）：以首期金額為投入，每年付利息，第N年退保收回（現金價值-貸款額）
    * 若無法計算則為 null
@@ -283,18 +287,25 @@ export function calculate(
       return {
         year,
         cashValueHKD: null,
+        surrenderValueHKD: null,
         totalInterestPaidHKD,
         netSurrenderValueHKD: null,
         isProfit: null,
+        profitHKD: null,
         irr: null,
         simpleInterestRate: null,
       };
     }
 
     const cashValueHKD = toHKD(cv, cashValueCurrency);
+    // 退保價值 = 現金價值 - 貸款額
+    const surrenderValueHKD = cashValueHKD - loanAmountHKD;
     const netSurrenderValueHKD =
       cashValueHKD - loanAmountHKD - totalInterestPaidHKD;
     const isProfit = netSurrenderValueHKD >= 0;
+    // 利潤 = 退保淨值 - 首期金額（負數返回 null）
+    const rawProfit = netSurrenderValueHKD - downPaymentHKD;
+    const profitHKD = rawProfit > 0 ? rawProfit : null;
 
     // IRR：按月計算，每月月頭付利息，最後輸出年化 IRR
     let irr: number | null = null;
@@ -320,9 +331,11 @@ export function calculate(
     return {
       year,
       cashValueHKD,
+      surrenderValueHKD,
       totalInterestPaidHKD,
       netSurrenderValueHKD,
       isProfit,
+      profitHKD,
       irr,
       simpleInterestRate,
     };

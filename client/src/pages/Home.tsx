@@ -367,10 +367,16 @@ function YearlyResultsTable({
                   現金價值
                 </th>
                 <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
+                  退保價值
+                </th>
+                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
                   已付利息
                 </th>
                 <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
                   退保淨值
+                </th>
+                <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
+                  利潤
                 </th>
                 <th className="text-right px-2 py-2 text-[oklch(0.30_0.05_255)] font-semibold text-[10px] uppercase tracking-wide">
                   IRR
@@ -401,6 +407,9 @@ function YearlyResultsTable({
                     <td className="px-2 py-2.5 text-right fin-number text-[oklch(0.30_0.05_255)]">
                       {yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—"}
                     </td>
+                    <td className="px-2 py-2.5 text-right fin-number text-[oklch(0.30_0.05_255)]">
+                      {yr.surrenderValueHKD != null ? formatHKD(yr.surrenderValueHKD) : "—"}
+                    </td>
                     <td className="px-2 py-2.5 text-right fin-number text-[oklch(0.50_0.03_255)]">
                       {formatHKD(yr.totalInterestPaidHKD)}
                     </td>
@@ -408,6 +417,15 @@ function YearlyResultsTable({
                       {yr.netSurrenderValueHKD != null && yr.isProfit ? (
                         <span className="text-[oklch(0.52_0.14_160)]">
                           {formatHKD(yr.netSurrenderValueHKD)}
+                        </span>
+                      ) : (
+                        <span className="text-[oklch(0.60_0.03_255)]">—</span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2.5 text-right fin-number font-semibold">
+                      {yr.profitHKD != null ? (
+                        <span className="text-[oklch(0.52_0.14_160)]">
+                          {formatHKD(yr.profitHKD)}
                         </span>
                       ) : (
                         <span className="text-[oklch(0.60_0.03_255)]">—</span>

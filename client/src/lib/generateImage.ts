@@ -220,21 +220,26 @@ export function generateResultImage(
     hline(ctx, PAD, colY + TBL_COL_H, PAD + IW, C.border, 0.75);
 
     // 欄位 X 座標（右對齊的用右邊界）
+    // 8欄：年份、現金價值、退保價值、已付利息、退保淨值、利潤、IRR、簡單利率
     const COL = {
-      year: { x: PAD + 14,       a: "left"  as CanvasTextAlign },
-      cv:   { x: PAD + 148,      a: "right" as CanvasTextAlign },
-      int:  { x: PAD + 228,      a: "right" as CanvasTextAlign },
-      net:  { x: PAD + 318,      a: "right" as CanvasTextAlign },
-      irr:  { x: PAD + 374,      a: "right" as CanvasTextAlign },
-      sir:  { x: PAD + IW - 8,   a: "right" as CanvasTextAlign },
+      year: { x: PAD + 10,       a: "left"  as CanvasTextAlign },
+      cv:   { x: PAD + 96,       a: "right" as CanvasTextAlign },
+      sv:   { x: PAD + 168,      a: "right" as CanvasTextAlign },
+      int:  { x: PAD + 234,      a: "right" as CanvasTextAlign },
+      net:  { x: PAD + 304,      a: "right" as CanvasTextAlign },
+      pft:  { x: PAD + 362,      a: "right" as CanvasTextAlign },
+      irr:  { x: PAD + 404,      a: "right" as CanvasTextAlign },
+      sir:  { x: PAD + IW - 4,   a: "right" as CanvasTextAlign },
     };
 
-    f(ctx, 8, "600");
+    f(ctx, 7, "600");
     const colMid = colY + TBL_COL_H * 0.68;
     t(ctx, "年份",   COL.year.x, colMid, C.textMid, "left");
     t(ctx, "現金價值", COL.cv.x,  colMid, C.textMid, "right");
+    t(ctx, "退保價值", COL.sv.x,  colMid, C.textMid, "right");
     t(ctx, "已付利息", COL.int.x, colMid, C.textMid, "right");
     t(ctx, "退保淨值", COL.net.x, colMid, C.textMid, "right");
+    t(ctx, "利潤",   COL.pft.x,  colMid, C.textMid, "right");
     t(ctx, "IRR",    COL.irr.x,  colMid, C.textMid, "right");
     t(ctx, "簡單利率", COL.sir.x, colMid, C.textMid, "right");
 
@@ -255,36 +260,48 @@ export function generateResultImage(
       t(ctx, `第 ${yr.year} 年`, COL.year.x, ty, C.navy, "left");
 
       // 現金價值
-      f(ctx, 9.5, "normal");
+      f(ctx, 8.5, "normal");
       t(ctx, yr.cashValueHKD != null ? formatHKD(yr.cashValueHKD) : "—", COL.cv.x, ty, C.textMid, "right");
+
+      // 退保價值 = 現金價值 - 貸款額
+      t(ctx, yr.surrenderValueHKD != null ? formatHKD(yr.surrenderValueHKD) : "—", COL.sv.x, ty, C.textMid, "right");
 
       // 已付利息
       t(ctx, formatHKD(yr.totalInterestPaidHKD), COL.int.x, ty, C.textLt, "right");
 
       // 退保淨值（負數不顯示）
       if (yr.netSurrenderValueHKD != null && yr.isProfit) {
-        f(ctx, 9.5, "bold");
+        f(ctx, 8.5, "bold");
         t(ctx, formatHKD(yr.netSurrenderValueHKD), COL.net.x, ty, C.profit, "right");
       } else {
-        f(ctx, 9.5, "normal");
+        f(ctx, 8.5, "normal");
         t(ctx, "—", COL.net.x, ty, C.textLt, "right");
+      }
+
+      // 利潤 = 退保淨值 - 首期（負數不顯示）
+      if (yr.profitHKD != null) {
+        f(ctx, 8.5, "bold");
+        t(ctx, formatHKD(yr.profitHKD), COL.pft.x, ty, C.profit, "right");
+      } else {
+        f(ctx, 8.5, "normal");
+        t(ctx, "—", COL.pft.x, ty, C.textLt, "right");
       }
 
       // IRR（負數不顯示）
       if (yr.irr != null && yr.irr >= 0) {
-        f(ctx, 9.5, "bold");
+        f(ctx, 8.5, "bold");
         t(ctx, formatPct(yr.irr, 2), COL.irr.x, ty, C.profit, "right");
       } else {
-        f(ctx, 9.5, "normal");
+        f(ctx, 8.5, "normal");
         t(ctx, "—", COL.irr.x, ty, C.textLt, "right");
       }
 
       // 簡單利率
       if (yr.simpleInterestRate != null) {
-        f(ctx, 9.5, "bold");
+        f(ctx, 8.5, "bold");
         t(ctx, formatPct(yr.simpleInterestRate, 2), COL.sir.x, ty, yr.simpleInterestRate >= 0 ? C.profit : C.loss, "right");
       } else {
-        f(ctx, 9.5, "normal");
+        f(ctx, 8.5, "normal");
         t(ctx, "—", COL.sir.x, ty, C.textLt, "right");
       }
 
