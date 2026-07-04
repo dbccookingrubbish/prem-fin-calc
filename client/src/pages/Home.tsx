@@ -688,7 +688,7 @@ export default function Home() {
     <div className="min-h-screen bg-[oklch(0.97_0.008_80)] flex flex-col">
       {/* ── Top Nav ── */}
       <header className="bg-[oklch(0.22_0.07_255)] shadow-lg">
-        <div className="flex items-center gap-3 px-4 py-3">
+        <div className="flex items-center gap-3 px-4 py-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top, 12px))' }}>
           <img
             src={LOGO_URL}
             alt="PF Logo"
