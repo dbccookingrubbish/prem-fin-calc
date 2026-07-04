@@ -705,93 +705,96 @@ export default function Home() {
               Premium Finance Calculator
             </p>
           </div>
-          <div className="ml-auto flex items-center gap-2">
-            {/* 重設按鈕 */}
-            <button
-              type="button"
-              onClick={resetForm}
-              className="text-xs text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] px-2 py-1 rounded transition-colors"
-            >
-              重設
-            </button>
-
-            {/* 儲存方案 */}
-            <button
-              type="button"
-              onClick={() => {
-                const data = currentPlanData();
-                if (currentPlanId) {
-                  updatePlan(currentPlanId, data);
-                  toast.success("方案已更新！");
-                } else {
-                  const saved = savePlan(data);
-                  setCurrentPlanId(saved.id);
-                  toast.success("方案已儲存！");
-                }
-              }}
-              className="text-xs text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] px-2 py-1 rounded transition-colors"
-            >
-              {currentPlanId ? "更新" : "儲存"}
-            </button>
-
-            {/* 載入已儲存方案 */}
-            <Drawer>
-              <DrawerTrigger asChild>
-                <button
-                  type="button"
-                  className="text-xs text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] px-2 py-1 rounded transition-colors relative"
-                >
-                  載入{plans.length > 0 && (
-                    <span className="ml-1 inline-flex items-center justify-center w-3.5 h-3.5 bg-[oklch(0.78_0.12_85)] text-[oklch(0.15_0.05_255)] rounded-full text-[8px] font-bold">
-                      {plans.length}
-                    </span>
-                  )}
-                </button>
-              </DrawerTrigger>
-              <DrawerContent className="max-h-[70vh]">
-                <DrawerHeader>
-                  <DrawerTitle style={{ fontFamily: "'Playfair Display', serif" }}>已儲存方案</DrawerTitle>
-                </DrawerHeader>
-                <div className="overflow-y-auto px-4 pb-6 space-y-2">
-                  {plans.length === 0 ? (
-                    <p className="text-sm text-[oklch(0.55_0.03_255)] text-center py-8">尚未儲存任何方案</p>
-                  ) : (
-                    plans.map((plan) => (
-                      <div
-                        key={plan.id}
-                        className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
-                          plan.id === currentPlanId
-                            ? "border-[oklch(0.78_0.12_85)] bg-[oklch(0.97_0.015_85)]"
-                            : "border-[oklch(0.88_0.01_80)] bg-white hover:border-[oklch(0.78_0.12_85)]/50"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          className="flex-1 text-left"
-                          onClick={() => { loadPlan(plan); toast.success(`已載入「${plan.name}」`); }}
-                        >
-                          <p className="font-semibold text-sm text-[oklch(0.22_0.07_255)]">{plan.name}</p>
-                          <p className="text-xs text-[oklch(0.55_0.03_255)] mt-0.5">
-                            {new Date(plan.savedAt).toLocaleString("zh-HK", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-                          </p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { deletePlan(plan.id); if (plan.id === currentPlanId) setCurrentPlanId(null); toast.success("已刪除方案"); }}
-                          className="w-7 h-7 rounded flex items-center justify-center text-[oklch(0.60_0.03_255)] hover:text-[oklch(0.55_0.20_25)] hover:bg-[oklch(0.97_0.005_25)] transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </DrawerContent>
-            </Drawer>
+          <div className="ml-auto">
+            {/* 空白占位，按鈕移至 HiborStatusBar 下方 */}
           </div>
         </div>
+
         <HiborStatusBar />
       </header>
+
+      {/* ── Action Bar：重設/儲存/載入 ── 在 header 下方，避免被手機狀態欄遮擋 */}
+      <div className="bg-[oklch(0.28_0.07_255)] flex items-center justify-end gap-1 px-4 py-2">
+        <button
+          type="button"
+          onClick={resetForm}
+          className="text-xs text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] px-3 py-1.5 rounded transition-colors"
+        >
+          重設
+        </button>
+        <span className="text-[oklch(0.40_0.06_255)] text-xs">|</span>
+        <button
+          type="button"
+          onClick={() => {
+            const data = currentPlanData();
+            if (currentPlanId) {
+              updatePlan(currentPlanId, data);
+              toast.success("方案已更新！");
+            } else {
+              const saved = savePlan(data);
+              setCurrentPlanId(saved.id);
+              toast.success("方案已儲存！");
+            }
+          }}
+          className="text-xs text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] px-3 py-1.5 rounded transition-colors"
+        >
+          {currentPlanId ? "更新" : "儲存"}
+        </button>
+        <span className="text-[oklch(0.40_0.06_255)] text-xs">|</span>
+        <Drawer>
+          <DrawerTrigger asChild>
+            <button
+              type="button"
+              className="text-xs text-[oklch(0.70_0.04_255)] hover:text-[oklch(0.78_0.12_85)] px-3 py-1.5 rounded transition-colors"
+            >
+              載入{plans.length > 0 && (
+                <span className="ml-1 inline-flex items-center justify-center w-3.5 h-3.5 bg-[oklch(0.78_0.12_85)] text-[oklch(0.15_0.05_255)] rounded-full text-[8px] font-bold">
+                  {plans.length}
+                </span>
+              )}
+            </button>
+          </DrawerTrigger>
+          <DrawerContent className="max-h-[70vh]">
+            <DrawerHeader>
+              <DrawerTitle style={{ fontFamily: "'Playfair Display', serif" }}>已儲存方案</DrawerTitle>
+            </DrawerHeader>
+            <div className="overflow-y-auto px-4 pb-6 space-y-2">
+              {plans.length === 0 ? (
+                <p className="text-sm text-[oklch(0.55_0.03_255)] text-center py-8">尚未儲存任何方案</p>
+              ) : (
+                plans.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
+                      plan.id === currentPlanId
+                        ? "border-[oklch(0.78_0.12_85)] bg-[oklch(0.97_0.015_85)]"
+                        : "border-[oklch(0.88_0.01_80)] bg-white hover:border-[oklch(0.78_0.12_85)]/50"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      className="flex-1 text-left"
+                      onClick={() => { loadPlan(plan); toast.success(`已載入「${plan.name}」`); }}
+                    >
+                      <p className="font-semibold text-sm text-[oklch(0.22_0.07_255)]">{plan.name}</p>
+                      <p className="text-xs text-[oklch(0.55_0.03_255)] mt-0.5">
+                        {new Date(plan.savedAt).toLocaleString("zh-HK", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { deletePlan(plan.id); if (plan.id === currentPlanId) setCurrentPlanId(null); toast.success("已刪除方案"); }}
+                      className="w-7 h-7 rounded flex items-center justify-center text-[oklch(0.60_0.03_255)] hover:text-[oklch(0.55_0.20_25)] hover:bg-[oklch(0.97_0.005_25)] transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </DrawerContent>
+        </Drawer>
+      </div>
 
       {/* ── Main Content ── */}
       <div className="flex-1 lg:flex lg:overflow-hidden">
