@@ -1,36 +1,190 @@
 /**
  * SensitivityAnalysis.tsx
- * 利率敏感度分析：顯示利率 ±0.25% 步進時各年退保淨值及 IRR 的對比
+ * 利率敏感度分析：顯示利率 −1%/−0.5%/基準/+0.5%/+1% 的各年退保淨值及 IRR 對比
+ * 支援儲存圖片功能（純 Canvas 繪製，iOS 可直接儲存到相簿）
  */
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { motion } from "framer-motion";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { ChevronDown, ChevronUp, RefreshCw, Check, Copy } from "lucide-react";
+import { toast } from "sonner";
 import {
   calculate,
   formatHKD,
   formatPct,
   type PremiumFinanceInput,
 } from "@/lib/premiumFinance";
+import { saveOrShareImage } from "@/lib/generateImage";
 
 interface Props {
   baseInput: PremiumFinanceInput;
   baseRatePct: number;
+  planName?: string;
 }
 
 const STEPS = [-1, -0.5, 0, +0.5, +1];
 
-export default function SensitivityAnalysis({ baseInput, baseRatePct }: Props) {
-  const [open, setOpen] = useState(false);
+// ─── Canvas 圖片生成 ─────────────────────────────────────────────────────────
+function generateSensitivityImage(
+  scenarios: { delta: number; adjustedRate: number; result: ReturnType<typeof calculate> }[],
+  validYears: { year: number }[],
+  baseRatePct: number,
+  planName: string
+): HTMLCanvasElement {
+  const W = 560, PAD = 18, IW = W - PAD * 2, R = 8;
+  const HDR_H = planName ? 72 : 52;
+  const TBL_HDR_H = 52;
+  const COL_H = 36;
+  const ROW_H = 40;
+  const TBL_H = TBL_HDR_H + COL_H + validYears.length * ROW_H;
+  const FOOTER_H = 32;
+  const GAP = 12;
+  const TOTAL_H = PAD + HDR_H + GAP + TBL_H + GAP + FOOTER_H + PAD;
 
-  // 計算各個利率情境
+  const canvas = document.createElement("canvas");
+  canvas.width = W * 2;
+  canvas.height = TOTAL_H * 2;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(2, 2);
+
+  const C = {
+    navy: "#1a2744", gold: "#c9a84c", ivory: "#f0ede6",
+    white: "#ffffff", border: "#e0dbd0", textMid: "#5a6478",
+    textLt: "#9aa0b0", profit: "#2d7a5a", rowAlt: "#f8f6f1",
+    goldBg: "rgba(201,168,76,0.12)",
+  };
+
+  function f(sz: number, w = "normal", fam = "Arial, sans-serif") {
+    ctx.font = `${w} ${sz}px ${fam}`;
+  }
+  function t(s: string, x: number, y: number, color: string, align: CanvasTextAlign = "left") {
+    ctx.save(); ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y); ctx.restore();
+  }
+  function rect(x: number, y: number, w: number, h: number, fill: string, r = 0) {
+    ctx.fillStyle = fill;
+    if (r > 0) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+    else ctx.fillRect(x, y, w, h);
+  }
+  function hline(x1: number, y: number, x2: number, color: string, lw = 0.5) {
+    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.restore();
+  }
+
+  // 背景
+  rect(0, 0, W, TOTAL_H, C.ivory);
+  let y = PAD;
+
+  // 頂部標題欄
+  rect(PAD, y, IW, HDR_H, C.navy, R);
+  f(9, "600"); t("利率敏感度分析", PAD + 14, y + 16, C.gold);
+  if (planName) {
+    f(14, "bold", "Georgia, serif"); t(planName, PAD + 14, y + 36, C.white);
+    f(8); t(`基準利率 ${formatPct(baseRatePct)}，比較 −1% / −0.5% / 基準 / +0.5% / +1%`, PAD + 14, y + 52, "rgba(255,255,255,0.45)");
+  } else {
+    f(9); t(`基準利率 ${formatPct(baseRatePct)}，比較 −1% / −0.5% / 基準 / +0.5% / +1%`, PAD + 14, y + 32, "rgba(255,255,255,0.5)");
+  }
+  y += HDR_H + GAP;
+
+  // 表格
+  rect(PAD, y, IW, TBL_H, C.white, R);
+
+  // 表格標題欄
+  ctx.fillStyle = C.navy;
+  ctx.beginPath(); ctx.roundRect(PAD, y, IW, TBL_HDR_H, [R, R, 0, 0]); ctx.fill();
+  f(10, "bold", "Georgia, serif"); t("各年退保淨值及 IRR 對比", PAD + 14, y + 20, C.gold);
+  f(7.5); t("退保淨值（HKD）/ IRR（%）", PAD + 14, y + 36, "rgba(255,255,255,0.45)");
+
+  // 欄位表頭
+  const colY = y + TBL_HDR_H;
+  rect(PAD, colY, IW, COL_H, "#f0ede6");
+  hline(PAD, colY + COL_H, PAD + IW, C.border, 0.75);
+
+  // 5個情境欄位均分（年份佔40px，剩餘5欄均分）
+  const yearColW = 40;
+  const scenColW = (IW - yearColW) / scenarios.length;
+  const colMid = colY + COL_H * 0.65;
+
+  f(7.5, "600");
+  t("年份", PAD + 10, colMid, C.textMid, "left");
+  scenarios.forEach(({ delta, adjustedRate }, i) => {
+    const cx = PAD + yearColW + (i + 0.5) * scenColW;
+    const label = delta === 0 ? "基準" : delta > 0 ? `+${delta}%` : `${delta}%`;
+    const rateStr = `(${formatPct(adjustedRate)})`;
+    f(7.5, "600");
+    t(label, cx, colMid - 6, delta === 0 ? C.navy : C.textMid, "center");
+    f(6.5, "normal");
+    t(rateStr, cx, colMid + 6, C.textLt, "center");
+    // 基準欄淺金背景
+    if (delta === 0) {
+      ctx.fillStyle = C.goldBg;
+      ctx.fillRect(PAD + yearColW + i * scenColW, colY, scenColW, COL_H);
+      // 重新繪製文字（背景覆蓋後）
+      f(7.5, "600"); t(label, cx, colMid - 6, C.navy, "center");
+      f(6.5, "normal"); t(rateStr, cx, colMid + 6, C.textLt, "center");
+    }
+  });
+
+  // 資料行
+  validYears.forEach((yr, idx) => {
+    const trY = colY + COL_H + idx * ROW_H;
+    const isLast = idx === validYears.length - 1;
+    const bgCol = isLast ? "rgba(201,168,76,0.18)" : (idx % 2 === 0 ? C.white : C.rowAlt);
+    ctx.fillStyle = bgCol;
+    if (isLast) { ctx.beginPath(); ctx.roundRect(PAD, trY, IW, ROW_H, [0, 0, R, R]); ctx.fill(); }
+    else ctx.fillRect(PAD, trY, IW, ROW_H);
+
+    const ty = trY + ROW_H * 0.42;
+    const ty2 = trY + ROW_H * 0.72;
+
+    f(8, "bold"); t(`第${yr.year}年`, PAD + 10, ty + 8, C.navy, "left");
+
+    scenarios.forEach(({ delta, result }, i) => {
+      const scenYr = result?.yearlyResults[idx];
+      const net = scenYr?.netSurrenderValueHKD;
+      const isProfit = scenYr?.isProfit;
+      const irr = scenYr?.irr;
+      const cx = PAD + yearColW + (i + 0.5) * scenColW;
+
+      // 基準欄背景
+      if (delta === 0) {
+        ctx.fillStyle = C.goldBg;
+        ctx.fillRect(PAD + yearColW + i * scenColW, trY, scenColW, ROW_H);
+      }
+
+      f(8, "bold");
+      if (net != null && isProfit) {
+        t(formatHKD(net), cx, ty + 8, C.profit, "center");
+      } else {
+        t("—", cx, ty + 8, C.textLt, "center");
+      }
+      f(7, "normal");
+      if (irr != null && irr >= 0) {
+        t(`IRR ${formatPct(irr, 2)}`, cx, ty2 + 4, C.profit, "center");
+      }
+    });
+
+    if (!isLast) hline(PAD + 8, trY + ROW_H, PAD + IW - 8, C.border, 0.4);
+  });
+
+  y += TBL_H + GAP;
+
+  // 免責聲明
+  f(7); ctx.fillStyle = C.textLt; ctx.textAlign = "center";
+  ctx.fillText("以上計算結果僅供參考，實際利率及貸款條款以銀行最終批核為準。", W / 2, y + 14);
+
+  return canvas;
+}
+
+// ─── 主組件 ─────────────────────────────────────────────────────────────────
+export default function SensitivityAnalysis({ baseInput, baseRatePct, planName = "" }: Props) {
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
   const scenarios = STEPS.map((delta) => {
     const adjustedRate = baseRatePct + delta;
     if (adjustedRate <= 0) return null;
-
-    // 覆蓋利率：使用 hibor type 並直接傳入調整後的利率
     const input: PremiumFinanceInput = {
       ...baseInput,
       rateType: "hibor" as const,
@@ -47,6 +201,23 @@ export default function SensitivityAnalysis({ baseInput, baseRatePct }: Props) {
   ) ?? [];
 
   if (validYears.length === 0) return null;
+
+  const handleSaveImage = async () => {
+    setSaving(true);
+    try {
+      const canvas = generateSensitivityImage(scenarios, validYears, baseRatePct, planName);
+      const fileName = planName ? `${planName} 利率敏感度` : "利率敏感度分析";
+      await saveOrShareImage(canvas, fileName);
+      setSaved(true);
+      toast.success("圖片已儲存！");
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      console.error(err);
+      toast.error("儲存失敗，請再試。");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <motion.div
@@ -155,6 +326,28 @@ export default function SensitivityAnalysis({ baseInput, baseRatePct }: Props) {
                   })}
                 </tbody>
               </table>
+            </div>
+
+            {/* 儲存圖片按鈕 */}
+            <div className="px-4 py-3 border-t border-[oklch(0.92_0.004_80)]">
+              <button
+                type="button"
+                onClick={handleSaveImage}
+                disabled={saving}
+                className={`w-full h-10 text-sm font-semibold rounded-lg flex items-center justify-center gap-2 transition-all duration-200 ${
+                  saved
+                    ? "bg-[oklch(0.52_0.14_160)] text-white"
+                    : "bg-[oklch(0.22_0.07_255)] hover:bg-[oklch(0.30_0.07_255)] text-[oklch(0.93_0.01_80)]"
+                }`}
+              >
+                {saving ? (
+                  <><RefreshCw className="w-4 h-4 animate-spin" />生成圖片中…</>
+                ) : saved ? (
+                  <><Check className="w-4 h-4" />已儲存！</>
+                ) : (
+                  <><Copy className="w-4 h-4" />儲存敏感度分析圖片</>
+                )}
+              </button>
             </div>
           </motion.div>
         )}

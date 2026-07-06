@@ -1185,6 +1185,7 @@ export default function Home() {
                         cashValueCurrency,
                       }}
                       baseRatePct={result.annualRatePct}
+                      planName={planName}
                     />
                   )}
                   <div className="pb-4" />
