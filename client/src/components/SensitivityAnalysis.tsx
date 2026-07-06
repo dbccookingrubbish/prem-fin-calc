@@ -20,7 +20,7 @@ interface Props {
   baseRatePct: number;
 }
 
-const STEPS = [-0.5, -0.25, 0, +0.25, +0.5];
+const STEPS = [-1, -0.5, 0, +0.5, +1];
 
 export default function SensitivityAnalysis({ baseInput, baseRatePct }: Props) {
   const [open, setOpen] = useState(false);
@@ -69,7 +69,7 @@ export default function SensitivityAnalysis({ baseInput, baseRatePct }: Props) {
               利率敏感度分析
             </h3>
             <p className="text-[oklch(0.70_0.04_255)] text-xs mt-0.5">
-              基準利率 {formatPct(baseRatePct)}，每步 ±0.25%
+              基準利率 {formatPct(baseRatePct)}，比較 −1% / −0.5% / 基準 / +0.5% / +1%
             </p>
           </div>
           {open ? (
