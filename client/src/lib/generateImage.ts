@@ -80,7 +80,7 @@ export function generateResultImage(
   // 2. 摘要卡
   const SUM_HDR_H  = 52;   // 深藍標題欄高度
   const SUM_ROW_H  = 48;   // 每行數據高度
-  const SUM_ROWS   = result.loanFeesHKD > 0 ? 7 : 6;
+  const SUM_ROWS   = result.loanFeesHKD > 0 ? 8 : 6;  // 手續費 > 0 時多兩行（手續費 + 合計）
   const SUM_H      = SUM_HDR_H + SUM_ROWS * SUM_ROW_H;
 
   // 3. 表格
@@ -154,6 +154,7 @@ export function generateResultImage(
     { label: "銀行貸款額",       value: formatHKD(result.loanAmountHKD),       hl: "gold"  },
     ...(result.loanFeesHKD > 0 ? [{ label: "貸款手續費", value: formatHKD(result.loanFeesHKD), hl: "none" }] : []),
     { label: "首期金額",         value: formatHKD(result.downPaymentHKD),      hl: "navy"  },
+    ...(result.loanFeesHKD > 0 ? [{ label: "首期 + 手續費合計", value: formatHKD(result.downPaymentHKD + result.loanFeesHKD), hl: "total" }] : []),
     { label: "年利率",           value: formatPct(result.annualRatePct),        hl: "none"  },
     { label: "每月利息",         value: formatHKD(result.monthlyInterestHKD),  hl: "none"  },
     { label: "每年利息",         value: formatHKD(result.annualInterestHKD),   hl: "none"  },
@@ -170,6 +171,11 @@ export function generateResultImage(
       ctx.fillStyle = C.navy;
       if (isLast) { ctx.beginPath(); ctx.roundRect(PAD, rowY, IW, SUM_ROW_H, [0,0,R,R]); ctx.fill(); }
       else ctx.fillRect(PAD, rowY, IW, SUM_ROW_H);
+    } else if (item.hl === "total") {
+      // 首期 + 手續費合計：香滝金底色
+      ctx.fillStyle = C.gold;
+      if (isLast) { ctx.beginPath(); ctx.roundRect(PAD, rowY, IW, SUM_ROW_H, [0,0,R,R]); ctx.fill(); }
+      else ctx.fillRect(PAD, rowY, IW, SUM_ROW_H);
     } else if (item.hl === "gold") {
       rect(ctx, PAD, rowY, IW, SUM_ROW_H, C.goldBg);
     }
@@ -177,19 +183,23 @@ export function generateResultImage(
     const mid = rowY + SUM_ROW_H * 0.62;
 
     // 標籤
-    const lblColor = item.hl === "navy" ? C.gold : item.hl === "gold" ? C.navy : C.textMid;
+    const lblColor = item.hl === "navy" ? C.gold
+      : item.hl === "total" ? "#1a2744"
+      : item.hl === "gold" ? C.navy : C.textMid;
     const lblW     = item.hl !== "none" ? "600" : "normal";
     f(ctx, 10.5, lblW);
     t(ctx, item.label, PAD + 16, mid, lblColor);
 
-    // 數值
-    const valColor = item.hl === "navy" ? C.white : C.navy;
-    const valSz    = item.hl === "navy" ? 14 : 12;
+    // 數値
+    const valColor = item.hl === "navy" ? C.white
+      : item.hl === "total" ? "#1a2744"
+      : C.navy;
+    const valSz    = (item.hl === "navy" || item.hl === "total") ? 14 : 12;
     f(ctx, valSz, "bold");
     t(ctx, item.value, PAD + IW - 16, mid, valColor, "right");
 
     // 分隔線
-    if (!isLast && item.hl !== "navy") {
+    if (!isLast && item.hl !== "navy" && item.hl !== "total") {
       goldDivider(ctx, PAD + 16, PAD + IW - 16, rowY + SUM_ROW_H);
     }
 

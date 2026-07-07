@@ -249,6 +249,12 @@ function ResultSummaryCard({
       highlight: true,
       sub: false,
     },
+    ...(result.loanFeesHKD > 0 ? [{
+      label: "首期 + 手續費合計",
+      value: formatHKD(result.downPaymentHKD + result.loanFeesHKD),
+      highlight: "total" as unknown as boolean,
+      sub: false,
+    }] : []),
     {
       label: "年利率",
       value: formatPct(result.annualRatePct),
@@ -295,6 +301,8 @@ function ResultSummaryCard({
                 className={`flex items-center justify-between px-5 py-3 ${
                   item.label === "首期金額"
                     ? "bg-[oklch(0.22_0.07_255)]"
+                    : item.label === "首期 + 手續費合計"
+                    ? "bg-[oklch(0.78_0.12_85)]"
                     : item.label === "銀行貸款額"
                     ? "bg-[oklch(0.97_0.015_85)]"
                     : "bg-white"
@@ -304,6 +312,8 @@ function ResultSummaryCard({
                   className={`text-sm ${
                     item.label === "首期金額"
                       ? "font-semibold text-[oklch(0.78_0.12_85)]"
+                      : item.label === "首期 + 手續費合計"
+                      ? "font-bold text-[oklch(0.15_0.05_255)]"
                       : item.label === "銀行貸款額"
                       ? "font-semibold text-[oklch(0.22_0.07_255)]"
                       : "text-[oklch(0.40_0.05_255)]"
@@ -315,6 +325,8 @@ function ResultSummaryCard({
                   className={`fin-number font-bold ${
                     item.label === "首期金額"
                       ? "text-white text-xl"
+                      : item.label === "首期 + 手續費合計"
+                      ? "text-[oklch(0.15_0.05_255)] text-xl"
                       : item.label === "銀行貸款額"
                       ? "text-[oklch(0.22_0.07_255)] text-lg"
                       : "text-[oklch(0.22_0.07_255)] text-base font-semibold"
