@@ -237,6 +237,12 @@ function ResultSummaryCard({
       highlight: true,
       sub: false,
     },
+    ...(result.loanFeesHKD > 0 ? [{
+      label: "貸款手續費",
+      value: formatHKD(result.loanFeesHKD),
+      highlight: false,
+      sub: false,
+    }] : []),
     {
       label: "首期金額",
       value: formatHKD(result.downPaymentHKD),
@@ -357,7 +363,7 @@ function YearlyResultsTable({
             各年退保分析
           </h3>
           <p className="text-[oklch(0.70_0.04_255)] text-xs mt-0.5">
-            退保淨值 = 現金價值 − 貸款額 − 已付利息　|　IRR 及簡單利率以首期金額為基準
+            退保淨值 = 現金價值 − 貸款額 − 已付利息{result?.loanFeesHKD ? " − 手續費" : ""}　|　IRR 及簡單利率以首期金額為基準
           </p>
         </div>
         <div>
@@ -552,6 +558,7 @@ export default function Home() {
   const [surrenderValue, setSurrenderValue] = useState("");
   const [surrenderCurrency, setSurrenderCurrency] = useState<Currency>("USD");
   const [loanToValue, setLoanToValue] = useState("");
+  const [loanFees, setLoanFees] = useState("");           // 貸款手續費%
   const [premiumDiscount, setPremiumDiscount] = useState("");
   const [rateType, setRateType] = useState<RateType>("small_p");
   const [rateDirection, setRateDirection] = useState<RateDirection>("minus");
@@ -570,6 +577,7 @@ export default function Home() {
     setSurrenderValue("");
     setSurrenderCurrency("USD");
     setLoanToValue("");
+    setLoanFees("");
     setPremiumDiscount("");
     setRateType("small_p");
     setRateDirection("minus");
@@ -620,6 +628,7 @@ export default function Home() {
     setSurrenderValue(d.surrenderValue);
     setSurrenderCurrency(d.surrenderCurrency as Currency);
     setLoanToValue(d.loanToValue);
+    setLoanFees((d as any).loanFees || "");
     setPremiumDiscount(d.premiumDiscount);
     setRateType(d.rateType as RateType);
     setRateDirection(d.rateDirection as RateDirection);
@@ -632,12 +641,12 @@ export default function Home() {
   // ── Current plan data ──
   const currentPlanData = useCallback((): PlanData => ({
     planName, policyAmount, policyCurrency, surrenderValue, surrenderCurrency,
-    loanToValue, premiumDiscount, rateType, rateDirection, rateSpread, cashValues, cashValueCurrency,
+    loanToValue, loanFees, premiumDiscount, rateType, rateDirection, rateSpread, cashValues, cashValueCurrency,
     ...({
       clientName, insurerName, bankName,
     } as any),
   }), [planName, policyAmount, policyCurrency, surrenderValue, surrenderCurrency,
-    loanToValue, premiumDiscount, rateType, rateDirection, rateSpread, cashValues, cashValueCurrency,
+    loanToValue, loanFees, premiumDiscount, rateType, rateDirection, rateSpread, cashValues, cashValueCurrency,
     clientName, insurerName, bankName]);
 
   const updateCashValue = useCallback((idx: number, val: string) => {
@@ -656,6 +665,7 @@ export default function Home() {
       firstDaySurrenderValue: parseFloat(surrenderValue) || 0,
       surrenderCurrency,
       loanToValuePct: parseFloat(loanToValue) || 0,
+      loanFeesPct: parseFloat(loanFees) || 0,
       premiumDiscountPct: parseFloat(premiumDiscount) || 0,
       rateType,
       rateDirection,
@@ -673,6 +683,7 @@ export default function Home() {
     surrenderValue,
     surrenderCurrency,
     loanToValue,
+    loanFees,
     premiumDiscount,
     rateType,
     rateDirection,
@@ -951,6 +962,15 @@ export default function Home() {
                   />
 
                   <LabeledInput
+                    label="貸款手續費"
+                    tooltip="銀行貸款手續費，以貸款額百分比計算，例如輸入 1 表示貸款額的 1%"
+                    value={loanFees}
+                    onChange={setLoanFees}
+                    placeholder="0"
+                    suffix="%"
+                  />
+
+                  <LabeledInput
                     label="保費折扣"
                     tooltip="保險公司提供的保費折扣百分比，例如輸入 5 表示扣減 5%（即 95 折）"
                     value={premiumDiscount}
@@ -1176,6 +1196,7 @@ export default function Home() {
                         firstDaySurrenderValue: parseFloat(surrenderValue) || 0,
                         surrenderCurrency,
                         loanToValuePct: parseFloat(loanToValue) || 0,
+                        loanFeesPct: parseFloat(loanFees) || 0,
                         premiumDiscountPct: parseFloat(premiumDiscount) || 0,
                         rateType,
                         rateDirection,

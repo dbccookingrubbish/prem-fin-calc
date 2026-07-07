@@ -80,7 +80,7 @@ export function generateResultImage(
   // 2. 摘要卡
   const SUM_HDR_H  = 52;   // 深藍標題欄高度
   const SUM_ROW_H  = 48;   // 每行數據高度
-  const SUM_ROWS   = 6;
+  const SUM_ROWS   = result.loanFeesHKD > 0 ? 7 : 6;
   const SUM_H      = SUM_HDR_H + SUM_ROWS * SUM_ROW_H;
 
   // 3. 表格
@@ -150,17 +150,19 @@ export function generateResultImage(
   t(ctx, "所有金額以港幣（HKD）顯示", PAD + 16, y + 38, "rgba(255,255,255,0.5)");
 
   const sumItems = [
-    { label: "實際保費（折後）", value: formatHKD(result.actualPremiumHKD), hl: "none" },
-    { label: "銀行貸款額",       value: formatHKD(result.loanAmountHKD),    hl: "gold" },
-    { label: "首期金額",         value: formatHKD(result.downPaymentHKD),   hl: "navy" },
-    { label: "年利率",           value: formatPct(result.annualRatePct),     hl: "none" },
-    { label: "每月利息",         value: formatHKD(result.monthlyInterestHKD), hl: "none" },
-    { label: "每年利息",         value: formatHKD(result.annualInterestHKD),  hl: "none" },
+    { label: "實際保費（折後）", value: formatHKD(result.actualPremiumHKD),   hl: "none"  },
+    { label: "銀行貸款額",       value: formatHKD(result.loanAmountHKD),       hl: "gold"  },
+    ...(result.loanFeesHKD > 0 ? [{ label: "貸款手續費", value: formatHKD(result.loanFeesHKD), hl: "none" }] : []),
+    { label: "首期金額",         value: formatHKD(result.downPaymentHKD),      hl: "navy"  },
+    { label: "年利率",           value: formatPct(result.annualRatePct),        hl: "none"  },
+    { label: "每月利息",         value: formatHKD(result.monthlyInterestHKD),  hl: "none"  },
+    { label: "每年利息",         value: formatHKD(result.annualInterestHKD),   hl: "none"  },
   ];
 
   let ry = y + SUM_HDR_H;
+  const sumCount = sumItems.length;
   sumItems.forEach((item, i) => {
-    const isLast = i === sumItems.length - 1;
+    const isLast = i === sumCount - 1;
     const rowY   = ry;
 
     // 行背景

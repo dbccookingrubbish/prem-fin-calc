@@ -42,6 +42,8 @@ export interface PremiumFinanceInput {
   surrenderCurrency: Currency;
   /** 銀行貸款率（%，例如 80 表示 80%） */
   loanToValuePct: number;
+  /** 貸款手續費（%，例如 1 表示銀行貸款額的 1%） */
+  loanFeesPct: number;
   /** 保費折扣（%，例如 5 表示 95 折，即扣減 5%） */
   premiumDiscountPct: number;
   /** 利率基準 */
@@ -89,6 +91,8 @@ export interface PremiumFinanceResult {
   actualPremiumHKD: number;
   /** 銀行貸款額（HKD） */
   loanAmountHKD: number;
+  /** 貸款手續費（HKD）= 貸款額 × 手續費% */
+  loanFeesHKD: number;
   /** 首期金額（HKD）= 實際保費 - 貸款額 */
   downPaymentHKD: number;
   /** 年利率（%） */
@@ -232,6 +236,7 @@ export function calculate(
     firstDaySurrenderValue,
     surrenderCurrency,
     loanToValuePct,
+    loanFeesPct,
     premiumDiscountPct,
     rateType,
     rateDirection,
@@ -271,6 +276,9 @@ export function calculate(
   // 5. 銀行貸款額
   const loanAmountHKD = surrenderValueHKD * (loanToValuePct / 100);
 
+  // 5b. 貸款手續費
+  const loanFeesHKD = loanAmountHKD * ((loanFeesPct || 0) / 100);
+
   // 6. 首期金額
   const downPaymentHKD = actualPremiumHKD - loanAmountHKD;
 
@@ -300,8 +308,9 @@ export function calculate(
     const cashValueHKD = toHKD(cv, cashValueCurrency);
     // 退保價值 = 現金價值 - 貸款額
     const surrenderValueHKD = cashValueHKD - loanAmountHKD;
+    // 退保淨值 = 現金價值 - 貸款額 - 已付利息 - 貸款手續費
     const netSurrenderValueHKD =
-      cashValueHKD - loanAmountHKD - totalInterestPaidHKD;
+      cashValueHKD - loanAmountHKD - totalInterestPaidHKD - loanFeesHKD;
     const isProfit = netSurrenderValueHKD >= 0;
     // 利潤 = 退保淨值 - 首期金額（負數返回 null）
     const rawProfit = netSurrenderValueHKD - downPaymentHKD;
@@ -344,6 +353,7 @@ export function calculate(
   return {
     actualPremiumHKD,
     loanAmountHKD,
+    loanFeesHKD,
     downPaymentHKD,
     annualRatePct,
     monthlyInterestHKD,
